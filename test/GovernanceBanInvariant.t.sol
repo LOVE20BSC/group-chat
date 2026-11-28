@@ -39,7 +39,7 @@ contract BanVoteHandler {
 
     function cast(uint256 targetSeed, uint256 voterSeed, uint256 weight, bool support) external {
         uint256 voter = voters[voterSeed % 3];
-        protocol.setGovVotes(token, voter, weight % 20);
+        protocol.setGovPower(token, voter, weight % 20);
         vm.prank(owners[voterSeed % 3]);
         try source.voteByTargetSenderId(groupId, targets[targetSeed % 3], voter, support) {} catch {}
     }
@@ -50,14 +50,14 @@ contract BanVoteHandler {
         uint256[] memory one = new uint256[](1);
         one[0] = target;
         (uint256[] memory supportWeights,) = source.voteWeightsBySenderIdsByVoterId(groupId, one, voter);
-        protocol.setGovVotes(token, voter, weight % 20);
+        protocol.setGovPower(token, voter, weight % 20);
         vm.prank(owners[voterSeed % 3]);
         try source.voteByTargetSenderId(groupId, target, voter, supportWeights[0] == 0) {} catch {}
     }
 
     function refresh(uint256 targetSeed, uint256 voterSeed, uint256 weight) external {
         uint256 voter = voters[voterSeed % 3];
-        protocol.setGovVotes(token, voter, weight % 20);
+        protocol.setGovPower(token, voter, weight % 20);
         try source.refreshVoteByTargetSenderId(groupId, targets[targetSeed % 3], voter) {} catch {}
     }
 

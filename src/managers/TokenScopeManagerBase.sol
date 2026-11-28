@@ -54,18 +54,18 @@ abstract contract TokenScopeManagerBase is TokenManagerBase, ITokenScopeManagerB
     }
 
     function voteWeight(uint256 groupId, uint256 voterId) public view returns (uint256) {
-        return _voteWeight(_tokenAddressByGroupId[groupId], voterId);
+        return _memberGovPower(_tokenAddressByGroupId[groupId], voterId);
     }
 
     function _managedTokenAddress(uint256 groupId) internal view override returns (address) {
         return _tokenAddressByGroupId[groupId];
     }
 
-    function _voteWeight(address tokenAddress, uint256 voterId) internal view returns (uint256) {
+    function _memberGovPower(address tokenAddress, uint256 memberId) internal view returns (uint256) {
         if (tokenAddress == address(0)) {
             return 0;
         }
-        return IStake(STAKE_ADDRESS).govVotes(tokenAddress, currentPhase(), voterId);
+        return IStake(STAKE_ADDRESS).govPower(tokenAddress, currentPhase(), memberId);
     }
 
     function _activateToken(address tokenAddress) internal returns (uint256 groupId) {

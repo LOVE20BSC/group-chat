@@ -42,11 +42,11 @@ contract TypedManagersTest is GroupChatFixture {
         protocol.setBalance(senderOwner, 2);
         assertTrue(_canPostAllowed(groupId, senderId));
         protocol.setBalance(senderOwner, 0);
-        protocol.setGovVotes(token, senderId, 9);
+        protocol.setGovPower(token, senderId, 9);
         assertTrue(_canPostAllowed(groupId, senderId));
         assertEq(manager.voteWeight(groupId, senderId), 9);
         assertEq(manager.totalVoteWeight(groupId), 9);
-        protocol.setGovVotes(token, senderId, 0);
+        protocol.setGovPower(token, senderId, 0);
         protocol.setActionJoined(token, 1, senderId, true);
         assertTrue(_canPostAllowed(groupId, senderId));
         protocol.clearActionJoined(token, senderId);
@@ -56,7 +56,7 @@ contract TypedManagersTest is GroupChatFixture {
         manager.activate(token);
     }
 
-    function testT111_tokenGovManagerStoresParamsAndUsesGovVoteWeight() public {
+    function testT111_tokenGovManagerStoresParamsAndUsesGovPowerAsVoteWeight() public {
         MockLOVE20Protocols protocol = new MockLOVE20Protocols();
         address token = address(protocol);
         TokenGovManager manager =
@@ -76,7 +76,7 @@ contract TypedManagersTest is GroupChatFixture {
         _assertStartsWith(groupNft.groupNameOf(groupId), "tg_TestLOVE20_");
 
         assertTrue(!_canPostAllowed(groupId, senderId));
-        protocol.setGovVotes(token, senderId, 7);
+        protocol.setGovPower(token, senderId, 7);
         assertTrue(_canPostAllowed(groupId, senderId));
         assertEq(manager.voteWeight(groupId, senderId), 7);
         assertEq(manager.totalVoteWeight(groupId), 7);
@@ -115,7 +115,7 @@ contract TypedManagersTest is GroupChatFixture {
         protocol.setActionVotes(token, 5, senderId, 42, 1);
         assertTrue(_canPostAllowed(groupId, senderId));
         protocol.setActionVotes(token, 7, senderId, 42, 5);
-        protocol.setGovVotes(token, senderId, 5);
+        protocol.setGovPower(token, senderId, 5);
         assertEq(manager.voteWeight(groupId, senderId), 5);
         assertEq(manager.totalVoteWeight(groupId), 5);
 
@@ -175,7 +175,7 @@ contract TypedManagersTest is GroupChatFixture {
         protocol.setActionJoined(token, 88, senderId, true);
         assertTrue(_canPostAllowed(groupId, senderId));
         protocol.setActionVotes(token, 10, senderId, 88, 11);
-        protocol.setGovVotes(token, senderId, 11);
+        protocol.setGovPower(token, senderId, 11);
         assertEq(manager.voteWeight(groupId, senderId), 11);
         assertEq(manager.totalVoteWeight(groupId), 11);
 

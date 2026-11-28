@@ -58,9 +58,9 @@ contract GovVotedBanSourceTest is GroupChatFixture {
 
     function testT130_tokenGovVoteAndOpposeAffectIsBannedAndGroupChat() public {
         uint256 managerGroupId = _activateTokenGovManager();
-        protocol.setGovVotes(token, senderId, 7);
-        protocol.setGovVotes(token, voter2Id, 5);
-        protocol.setGovVotes(token, otherGroupId, 5);
+        protocol.setGovPower(token, senderId, 7);
+        protocol.setGovPower(token, voter2Id, 5);
+        protocol.setGovPower(token, otherGroupId, 5);
 
         vm.prank(senderOwner);
         banSource.voteByTargetSenderId(managerGroupId, otherGroupId, senderId, true);
@@ -88,8 +88,8 @@ contract GovVotedBanSourceTest is GroupChatFixture {
 
     function testT130B_supportMustExceedTenTimesOppose() public {
         uint256 managerGroupId = _activateTokenGovManager();
-        protocol.setGovVotes(token, senderId, 100);
-        protocol.setGovVotes(token, voter2Id, 10);
+        protocol.setGovPower(token, senderId, 100);
+        protocol.setGovPower(token, voter2Id, 10);
 
         vm.prank(senderOwner);
         banSource.voteByTargetSenderId(managerGroupId, otherGroupId, senderId, true);
@@ -102,7 +102,7 @@ contract GovVotedBanSourceTest is GroupChatFixture {
         assertEq(supportWeight, 100);
         assertEq(opposeWeight, 10);
 
-        protocol.setGovVotes(token, senderId, 101);
+        protocol.setGovPower(token, senderId, 101);
         banSource.refreshVoteByTargetSenderId(managerGroupId, otherGroupId, senderId);
 
         (banned, supportWeight, opposeWeight) = banSource.voteStatusBySenderId(managerGroupId, otherGroupId);
@@ -114,7 +114,7 @@ contract GovVotedBanSourceTest is GroupChatFixture {
 
     function testT130C_voteEventsCarryWeightsAndListedState() public {
         uint256 managerGroupId = _activateTokenGovManager();
-        protocol.setGovVotes(token, senderId, 7);
+        protocol.setGovPower(token, senderId, 7);
 
         vm.recordLogs();
         vm.prank(senderOwner);
@@ -139,18 +139,18 @@ contract GovVotedBanSourceTest is GroupChatFixture {
 
     function testT131_clearAndRefreshUpdateVoterWeightsAndRemoveVoteAtZero() public {
         uint256 managerGroupId = _activateTokenGovManager();
-        protocol.setGovVotes(token, senderId, 7);
+        protocol.setGovPower(token, senderId, 7);
 
         vm.prank(senderOwner);
         banSource.voteByTargetSenderId(managerGroupId, otherGroupId, senderId, true);
         assertEq(votersBySenderIdTotal(banSource, managerGroupId, otherGroupId), 1);
 
-        protocol.setGovVotes(token, senderId, 9);
+        protocol.setGovPower(token, senderId, 9);
         banSource.refreshVoteByTargetSenderId(managerGroupId, otherGroupId, senderId);
         (, uint256 supportWeight,) = banSource.voteStatusBySenderId(managerGroupId, otherGroupId);
         assertEq(supportWeight, 9);
 
-        protocol.setGovVotes(token, senderId, 0);
+        protocol.setGovPower(token, senderId, 0);
         vm.recordLogs();
         banSource.refreshVoteByTargetSenderId(managerGroupId, otherGroupId, senderId);
         Vm.Log[] memory logs = vm.getRecordedLogs();
@@ -162,7 +162,7 @@ contract GovVotedBanSourceTest is GroupChatFixture {
         assertTrue(!banSource.isBanned(managerGroupId, otherGroupId));
         assertEq(votedSenderIdsTotal(banSource, managerGroupId), 0);
 
-        protocol.setGovVotes(token, senderId, 7);
+        protocol.setGovPower(token, senderId, 7);
         vm.prank(senderOwner);
         banSource.voteByTargetSenderId(managerGroupId, otherGroupId, senderId, true);
         vm.prank(senderOwner);
@@ -173,7 +173,7 @@ contract GovVotedBanSourceTest is GroupChatFixture {
 
     function testT131C_identicalRecastRevertsEvenWhenListWouldFlip() public {
         uint256 managerGroupId = _activateTokenGovManager();
-        protocol.setGovVotes(token, senderId, 7);
+        protocol.setGovPower(token, senderId, 7);
 
         vm.prank(senderOwner);
         banSource.voteByTargetSenderId(managerGroupId, otherGroupId, senderId, true);
@@ -184,7 +184,7 @@ contract GovVotedBanSourceTest is GroupChatFixture {
         assertEq(vm.getRecordedLogs().length, 0);
 
         // Live total weight moved so a sync would unlist; the identical re-cast must still revert.
-        protocol.setGovVotes(token, voter2Id, 3000);
+        protocol.setGovPower(token, voter2Id, 3000);
         vm.prank(senderOwner);
         vm.expectRevert(
             abi.encodeWithSelector(
@@ -204,8 +204,8 @@ contract GovVotedBanSourceTest is GroupChatFixture {
 
     function testT131D_belowThresholdEmitsVoteEventOnly() public {
         uint256 managerGroupId = _activateTokenGovManager();
-        protocol.setGovVotes(token, senderId, 1);
-        protocol.setGovVotes(token, voter2Id, 1000);
+        protocol.setGovPower(token, senderId, 1);
+        protocol.setGovPower(token, voter2Id, 1000);
 
         vm.recordLogs();
         vm.prank(senderOwner);
@@ -221,8 +221,8 @@ contract GovVotedBanSourceTest is GroupChatFixture {
 
     function testT131E_clearEmitsClearedWithPreviousStanceAndWeights() public {
         uint256 managerGroupId = _activateTokenGovManager();
-        protocol.setGovVotes(token, senderId, 7);
-        protocol.setGovVotes(token, voter2Id, 5);
+        protocol.setGovPower(token, senderId, 7);
+        protocol.setGovPower(token, voter2Id, 5);
 
         vm.prank(senderOwner);
         banSource.voteByTargetSenderId(managerGroupId, otherGroupId, senderId, true);
@@ -268,7 +268,7 @@ contract GovVotedBanSourceTest is GroupChatFixture {
 
         vm.prank(senderOwner);
         banSource.voteByTargetSenderId(managerGroupId, otherGroupId, senderId, true);
-        protocol.setGovVotes(token, voter2Id, 0);
+        protocol.setGovPower(token, voter2Id, 0);
 
         vm.recordLogs();
         banSource.refreshVoteByTargetSenderId(managerGroupId, otherGroupId, voter2Id);
@@ -293,7 +293,7 @@ contract GovVotedBanSourceTest is GroupChatFixture {
 
     function testT131F_sameVoterFlipBetweenSupportAndOppose() public {
         uint256 managerGroupId = _activateTokenGovManager();
-        protocol.setGovVotes(token, senderId, 7);
+        protocol.setGovPower(token, senderId, 7);
 
         vm.prank(senderOwner);
         banSource.voteByTargetSenderId(managerGroupId, otherGroupId, senderId, true);
@@ -336,12 +336,12 @@ contract GovVotedBanSourceTest is GroupChatFixture {
 
     function testT131G_flipRemovesStoredWeightNotCurrentWeight() public {
         uint256 managerGroupId = _activateTokenGovManager();
-        protocol.setGovVotes(token, senderId, 7);
+        protocol.setGovPower(token, senderId, 7);
 
         vm.prank(senderOwner);
         banSource.voteByTargetSenderId(managerGroupId, otherGroupId, senderId, true);
 
-        protocol.setGovVotes(token, senderId, 9);
+        protocol.setGovPower(token, senderId, 9);
 
         vm.recordLogs();
         vm.prank(senderOwner);
@@ -374,7 +374,7 @@ contract GovVotedBanSourceTest is GroupChatFixture {
         );
         banSource.voteByTargetSenderId(managerGroupId, otherGroupId, senderId, true);
 
-        protocol.setGovVotes(token, senderId, 7);
+        protocol.setGovPower(token, senderId, 7);
         vm.prank(senderOwner);
         vm.expectRevert(
             abi.encodeWithSelector(
@@ -415,7 +415,7 @@ contract GovVotedBanSourceTest is GroupChatFixture {
 
     function testT133_readersReturnSettledStateWhenSourceUnavailable() public {
         uint256 managerGroupId = _activateTokenGovManager();
-        protocol.setGovVotes(token, senderId, 7);
+        protocol.setGovPower(token, senderId, 7);
         vm.prank(senderOwner);
         banSource.voteByTargetSenderId(managerGroupId, otherGroupId, senderId, true);
 
@@ -439,7 +439,7 @@ contract GovVotedBanSourceTest is GroupChatFixture {
 
     function testT133B_voteWithUnavailableSourceReverts() public {
         uint256 managerGroupId = _activateTokenGovManager();
-        protocol.setGovVotes(token, senderId, 7);
+        protocol.setGovPower(token, senderId, 7);
         vm.prank(senderOwner);
         banSource.voteByTargetSenderId(managerGroupId, otherGroupId, senderId, true);
 
@@ -458,7 +458,7 @@ contract GovVotedBanSourceTest is GroupChatFixture {
         protocol.setActionsCount(token, 5);
         uint256 managerGroupId = actionGovManager.activate(token, 1);
         protocol.setActionVotes(token, 1, senderId, 1, 4);
-        protocol.setGovVotes(token, senderId, 4);
+        protocol.setGovPower(token, senderId, 4);
 
         vm.prank(senderOwner);
         banSource.voteByTargetSenderId(managerGroupId, otherGroupId, senderId, true);
@@ -470,8 +470,8 @@ contract GovVotedBanSourceTest is GroupChatFixture {
 
     function testT134B_thresholdRequiresMinimumSupport() public {
         uint256 managerGroupId = _activateTokenGovManager();
-        protocol.setGovVotes(token, senderId, 1);
-        protocol.setGovVotes(token, voter2Id, 1000);
+        protocol.setGovPower(token, senderId, 1);
+        protocol.setGovPower(token, voter2Id, 1000);
 
         vm.prank(senderOwner);
         banSource.voteByTargetSenderId(managerGroupId, otherGroupId, senderId, true);
@@ -483,8 +483,8 @@ contract GovVotedBanSourceTest is GroupChatFixture {
 
     function testT135_targetAndVoterPagination() public {
         uint256 managerGroupId = _activateTokenGovManager();
-        protocol.setGovVotes(token, senderId, 7);
-        protocol.setGovVotes(token, voter2Id, 5);
+        protocol.setGovPower(token, senderId, 7);
+        protocol.setGovPower(token, voter2Id, 5);
 
         vm.prank(senderOwner);
         banSource.voteByTargetSenderId(managerGroupId, otherGroupId, senderId, true);
@@ -509,8 +509,8 @@ contract GovVotedBanSourceTest is GroupChatFixture {
 
     function testT135B_votedSenderIdsReverseWalksCurrentStorageOrder() public {
         uint256 managerGroupId = _activateTokenGovManager();
-        protocol.setGovVotes(token, senderId, 7);
-        protocol.setGovVotes(token, voter2Id, 5);
+        protocol.setGovPower(token, senderId, 7);
+        protocol.setGovPower(token, voter2Id, 5);
 
         vm.prank(senderOwner);
         banSource.voteByTargetSenderId(managerGroupId, otherGroupId, senderId, true);
@@ -549,9 +549,9 @@ contract GovVotedBanSourceTest is GroupChatFixture {
         uint256 managerGroupId = _activateTokenGovManager();
         address voter3Owner = address(0xB0B3);
         uint256 voter3Id = groupNft.mint(voter3Owner);
-        protocol.setGovVotes(token, senderId, 7);
-        protocol.setGovVotes(token, voter2Id, 5);
-        protocol.setGovVotes(token, voter3Id, 3);
+        protocol.setGovPower(token, senderId, 7);
+        protocol.setGovPower(token, voter2Id, 5);
+        protocol.setGovPower(token, voter3Id, 3);
 
         vm.prank(senderOwner);
         banSource.voteByTargetSenderId(managerGroupId, otherGroupId, senderId, true);
@@ -585,7 +585,7 @@ contract GovVotedBanSourceTest is GroupChatFixture {
 
     function testT136_voterSnapshotSurvivesNftTransfer() public {
         uint256 managerGroupId = _activateTokenGovManager();
-        protocol.setGovVotes(token, senderId, 7);
+        protocol.setGovPower(token, senderId, 7);
         vm.prank(senderOwner);
         banSource.voteByTargetSenderId(managerGroupId, otherGroupId, senderId, true);
 
@@ -606,7 +606,7 @@ contract GovVotedBanSourceTest is GroupChatFixture {
 
     function testT138_batchListChecksReturnIndependentCacheSlices() public {
         uint256 managerGroupId = _activateTokenGovManager();
-        protocol.setGovVotes(token, senderId, 7);
+        protocol.setGovPower(token, senderId, 7);
         vm.prank(senderOwner);
         banSource.voteByTargetSenderId(managerGroupId, otherGroupId, senderId, true);
 
@@ -622,7 +622,7 @@ contract GovVotedBanSourceTest is GroupChatFixture {
 
     function testT139_govVoteStatusReturnsSettledBannedAndTallies() public {
         uint256 managerGroupId = _activateTokenGovManager();
-        protocol.setGovVotes(token, senderId, 7);
+        protocol.setGovPower(token, senderId, 7);
         vm.prank(senderOwner);
         banSource.voteByTargetSenderId(managerGroupId, otherGroupId, senderId, true);
 
@@ -640,7 +640,7 @@ contract GovVotedBanSourceTest is GroupChatFixture {
 
     function testT140_batchBannedMatchesSingleTargetReads() public {
         uint256 managerGroupId = _activateTokenGovManager();
-        protocol.setGovVotes(token, senderId, 7);
+        protocol.setGovPower(token, senderId, 7);
 
         vm.prank(senderOwner);
         banSource.voteByTargetSenderId(managerGroupId, otherGroupId, senderId, true);

@@ -33,7 +33,7 @@ contract TokenMainManager is TokenScopeManagerBase {
         address tokenAddress = _tokenAddressByGroupId[groupId];
         return tokenAddress != address(0)
             && (
-                _hasTokenBalance(tokenAddress, senderId) || _voteWeight(tokenAddress, senderId) != 0
+                _hasTokenBalance(tokenAddress, senderId) || _memberGovPower(tokenAddress, senderId) != 0
                     || _hasTokenActionParticipation(tokenAddress, senderId)
             );
     }
