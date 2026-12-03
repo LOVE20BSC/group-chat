@@ -24,8 +24,8 @@ import {IGroupJoinScopeSource} from "../../src/interfaces/sources/scope/IGroupJo
 import {IGroupMemberScope} from "../../src/interfaces/sources/scope/IGroupMemberScope.sol";
 import {IManagerBase} from "../../src/interfaces/managers/IManagerBase.sol";
 import {ITokenActionScopeManagerBase} from "../../src/interfaces/managers/ITokenActionScopeManagerBase.sol";
-import {TokenActionGovManager} from "../../src/managers/TokenActionGovManager.sol";
-import {TokenActionMainManager} from "../../src/managers/TokenActionMainManager.sol";
+import {TokenActionGovManager} from "../../src/managers/GroupActionGovManager.sol";
+import {TokenActionMainManager} from "../../src/managers/GroupActionMainManager.sol";
 import {TokenGovManager} from "../../src/managers/TokenGovManager.sol";
 import {TokenMainManager} from "../../src/managers/TokenMainManager.sol";
 import {AdminBanSource} from "../../src/sources/ban/AdminBanSource.sol";

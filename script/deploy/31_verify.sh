@@ -165,7 +165,7 @@ verify_contract "$GROUP_MEMBER_SCOPE_ADDRESS" GroupMemberScope "src/sources/scop
 verify_contract "$GROUP_JOIN_SCOPE_SOURCE_ADDRESS" GroupJoinScopeSource "src/sources/scope/GroupJoinScopeSource.sol" "$JOINSCOPESOURCE_ARGS"
 verify_contract "$TOKEN_MAIN_MANAGER_ADDRESS" TokenMainManager "src/managers/TokenMainManager.sol" "$MAINMANAGER_ARGS"
 verify_contract "$TOKEN_GOV_MANAGER_ADDRESS" TokenGovManager "src/managers/TokenGovManager.sol" "$GOVMANAGER_ARGS"
-verify_contract "$TOKEN_ACTION_GOV_MANAGER_ADDRESS" TokenActionGovManager "src/managers/TokenActionGovManager.sol" "$ACTIONGOVMANAGER_ARGS"
-verify_contract "$TOKEN_ACTION_MAIN_MANAGER_ADDRESS" TokenActionMainManager "src/managers/TokenActionMainManager.sol" "$ACTIONMAINMANAGER_ARGS"
+verify_contract "$TOKEN_ACTION_GOV_MANAGER_ADDRESS" TokenActionGovManager "src/managers/GroupActionGovManager.sol" "$ACTIONGOVMANAGER_ARGS"
+verify_contract "$TOKEN_ACTION_MAIN_MANAGER_ADDRESS" TokenActionMainManager "src/managers/GroupActionMainManager.sol" "$ACTIONMAINMANAGER_ARGS"
 
 echo "✓ Source verification succeeded for all 12 contracts"

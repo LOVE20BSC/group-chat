@@ -5,7 +5,7 @@ import {IGroupChat, IGroupChatErrors} from "../src/interfaces/IGroupChat.sol";
 import {IGovVotedBanSourceErrors} from "../src/interfaces/sources/ban/IGovVotedBanSource.sol";
 import {IERC721Errors} from "@openzeppelin/contracts/interfaces/draft-IERC6093.sol";
 
-import {TokenActionGovManager} from "../src/managers/TokenActionGovManager.sol";
+import {TokenActionGovManager} from "../src/managers/GroupActionGovManager.sol";
 import {TokenGovManager} from "../src/managers/TokenGovManager.sol";
 import {GovVotedBanSource} from "../src/sources/ban/GovVotedBanSource.sol";
 import {MockLOVE20Protocols} from "./mocks/MockLOVE20Protocols.sol";

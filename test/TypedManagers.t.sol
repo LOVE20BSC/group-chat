@@ -4,8 +4,8 @@ pragma solidity =0.8.37;
 import {IManagerBase, IManagerBaseErrors} from "../src/interfaces/managers/IManagerBase.sol";
 import {ITokenActionScopeManagerBaseErrors} from "../src/interfaces/managers/ITokenActionScopeManagerBase.sol";
 
-import {TokenActionGovManager} from "../src/managers/TokenActionGovManager.sol";
-import {TokenActionMainManager} from "../src/managers/TokenActionMainManager.sol";
+import {TokenActionGovManager} from "../src/managers/GroupActionGovManager.sol";
+import {TokenActionMainManager} from "../src/managers/GroupActionMainManager.sol";
 import {TokenGovManager} from "../src/managers/TokenGovManager.sol";
 import {TokenMainManager} from "../src/managers/TokenMainManager.sol";
 
