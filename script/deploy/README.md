@@ -65,9 +65,9 @@ MemberNFT 的 `MAX_NAME_LENGTH` 必须 ≥ 各 Manager 的 `bytes(TYPE_CODE()).l
 
 构造期静态校验已按 dev-standards §5.7 从合约移除，统一放在部署脚本：
 
-- `DeployGroupChat.s.sol` 广播前：Core 直接依赖与派生依赖（submit/vote/stake/launch）有代码且与 core 地址文件一致，以 `LOVE20_TOKEN_ADDRESS` 和 proposal ID `0` 调用 `Submit.proposalExecutor(address,uint256)`，要求回滚数据精确等于 `ProposalNotFound(address,uint256)` 的 typed payload；`GroupActionExecutor.MEMBER_NFT_ADDRESS/PHASE_ADDRESS/STAKE_ADDRESS/VOTE_ADDRESS/SUBMIT_ADDRESS` 与参数一致，`isGroupMember(0,0) == false` 排除同 Core 上的其他 Executor，MemberNFT 根代币与 `LOVE20_TOKEN_ADDRESS` 一致，`Stake.PHASE_ADDRESS` 与参数文件的 `PHASE_ADDRESS` 一致（Manager 的 phase 从 `IStake.PHASE_ADDRESS()` 派生，而 `GroupChat` 取参数文件，不一致会在 12 个合约全部广播后才暴露）、`Phase.ORIGIN_PHASE_BLOCKS() > 0`、MemberNFT `MAX_NAME_LENGTH` 名称空间下限、group-chat 参数（`BAN_THRESHOLD_RATIO` 允许 0，仅要求 ≤1e18；其余非零）、插件地址非零时有代码；部署后 `_validateDeployment` 校验完整绑定图（Group/Admin/Chat/Member/Scope/Source/Manager 的地址、上限、四个 Manager 的精确 `TYPE_CODE` 与实际 `VOTE_ADDRESS`、两个链群行动 Manager 的 `GROUP_ACTION_EXECUTOR_ADDRESS`、`SUBMIT_ADDRESS` 与 `RECENT_ROUNDS`）。
+- `DeployGroupChat.s.sol` 广播前：Core 直接依赖与派生依赖（submit/vote/stake/launch）有代码且与 core 地址文件一致，以 `LOVE20_TOKEN_ADDRESS` 和 proposal ID `0` 调用 `Submit.proposalExecutor(address,uint256)`，要求回滚数据精确等于 `ProposalNotFound(address,uint256)` 的 typed payload；`GroupActionExecutor.MEMBER_NFT_ADDRESS/PHASE_ADDRESS/STAKE_ADDRESS/VOTE_ADDRESS/SUBMIT_ADDRESS` 与参数一致，`isGroupMember(0,0) == false` 排除同 Core 上的其他 Executor，MemberNFT 根代币与 `LOVE20_TOKEN_ADDRESS` 一致，根代币 `MINTER()` 与 `Launch.MINT_ADDRESS()` 及参数文件 `VOTE_ADDRESS` 对应的 `Mint.VOTE_ADDRESS()` 一致，`Stake.PHASE_ADDRESS` 与参数文件的 `PHASE_ADDRESS` 一致（Manager 的 phase 从 `IStake.PHASE_ADDRESS()` 派生，而 `GroupChat` 取参数文件，不一致会在 12 个合约全部广播后才暴露）、`Phase.ORIGIN_PHASE_BLOCKS() > 0`、MemberNFT `MAX_NAME_LENGTH` 名称空间下限、group-chat 参数（`BAN_THRESHOLD_RATIO` 允许 0，仅要求 ≤1e18；其余非零）、插件地址非零时有代码；部署后 `_validateDeployment` 校验完整绑定图（Group/Admin/Chat/Member/Scope/Source/Manager 的地址、上限、四个 Manager 的精确 `TYPE_CODE` 与实际 `VOTE_ADDRESS`、两个链群行动 Manager 的 `GROUP_ACTION_EXECUTOR_ADDRESS`、`SUBMIT_ADDRESS` 与 `RECENT_ROUNDS`）。
 - `11_deploy.sh` 只负责自包含加载、链/账户/密码、调用 forge 与地址文件原子写入，不重复上述校验。
-- `21_check.sh` 部署后独立复核 Submit 兼容性 probe、绑定、参数、`GroupActionExecutor.isGroupMember(0,0) == false`、四个 Manager 的精确 `TYPE_CODE()` 与实际 `VOTE_ADDRESS`，以及两个链群行动 Manager 的 `GROUP_ACTION_EXECUTOR_ADDRESS`、`SUBMIT_ADDRESS` 与 `RECENT_ROUNDS`。Submit probe 对同一 token 和 ID `0` 发起只读 JSON-RPC `eth_call`，只接受 HTTP 200 且禁止跟随重定向；响应必须是 JSON-RPC 2.0，整数 ID 与本次请求一致，`result`/`error` 恰好出现一个，`error.code` 必须是整数，随后只读取 `error.data` 并要求它精确等于完整的 68 字节 typed payload。`error.message` 中的诊断字节、data 错误或缺失、空回滚以及调用成功均判为不兼容。失败分支只输出 `<http-error>`、`<invalid-response>`、`<missing>`、`<data-mismatch>` 等固定标记，不回显服务端响应、原始 RPC URL 或认证信息；运行期输入/状态校验（token/action/member/auth/content）仍由合约执行。
+- `21_check.sh` 部署后独立复核 Submit 兼容性 probe、绑定、参数、根代币 `MINTER()` 与 `Launch.MINT_ADDRESS()`、`Mint.VOTE_ADDRESS()` 与参数文件 `VOTE_ADDRESS`、`GroupActionExecutor.isGroupMember(0,0) == false`、四个 Manager 的精确 `TYPE_CODE()` 与实际 `VOTE_ADDRESS`，以及两个链群行动 Manager 的 `GROUP_ACTION_EXECUTOR_ADDRESS`、`SUBMIT_ADDRESS` 与 `RECENT_ROUNDS`。Submit probe 对同一 token 和 ID `0` 发起只读 JSON-RPC `eth_call`，只接受 HTTP 200 且禁止跟随重定向；响应必须是 JSON-RPC 2.0，整数 ID 与本次请求一致，`result`/`error` 恰好出现一个，`error.code` 必须是整数，随后只读取 `error.data` 并要求它精确等于完整的 68 字节 typed payload。`error.message` 中的诊断字节、data 错误或缺失、空回滚以及调用成功均判为不兼容。失败分支只输出 `<http-error>`、`<invalid-response>`、`<missing>`、`<data-mismatch>` 等固定标记，不回显服务端响应、原始 RPC URL 或认证信息；运行期输入/状态校验（token/action/member/auth/content）仍由合约执行。
 
 两处 probe 用于识别新 Core 的 `proposalExecutor(address,uint256)` 入口及其 ID `0` 行为，不承诺证明生产字节码，也不覆盖所有调用响应。
 
@@ -114,7 +114,7 @@ python3 script/network/sync-anvil-addresses.py --check
 第一条命令使用自包含的模拟导出覆盖完整 Core、Action 与四类 Manager schema，不读取或修改已跟踪快照。
 第二条命令在当前历史快照上会报告缺键或过期，这是地址快照迁移被明确推迟后的预期结果；在统一重新部署、
 发布新的 canonical 导出并重导三份快照之前，不应把该失败当作 CI 回归。只 checkout 本仓与 `lib/` 时，
-第一条仍应通过 19 个部署脚本用例及生成器 fixture，第二条会明确报告 canonical 导出或快照不匹配。
+第一条仍应通过 20 个部署脚本用例及生成器 fixture，第二条会明确报告 canonical 导出或快照不匹配。
 
 `addresses.core.params`、`addresses.action.params` 与 `addresses.group-chat.params` 必须一起更新；
 其中 Action 文件包含三个执行器地址和六个链接库地址。干净 bootstrap 重新导出后先检查，实际地址变化时再同步：

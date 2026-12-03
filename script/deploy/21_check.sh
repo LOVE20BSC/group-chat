@@ -352,6 +352,14 @@ member_love20_address=$(cast_call "$MEMBER_NFT_ADDRESS" "LOVE20_TOKEN_ADDRESS()(
 check_contract_code "MemberNFT: LOVE20_TOKEN_ADDRESS" "$member_love20_address" || ((failed_checks += 1))
 check_equal "MemberNFT: LOVE20_TOKEN_ADDRESS == core" "$LOVE20_TOKEN_ADDRESS" \
     "$member_love20_address" || ((failed_checks += 1))
+launch_mint_address=$(cast_call "$LAUNCH_ADDRESS" "MINT_ADDRESS()(address)")
+check_contract_code "Launch: MINT_ADDRESS" "$launch_mint_address" || ((failed_checks += 1))
+root_minter_address=$(cast_call "$member_love20_address" "MINTER()(address)")
+check_contract_code "LOVE20Token: MINTER" "$root_minter_address" || ((failed_checks += 1))
+check_equal "LOVE20Token: MINTER == Launch.MINT_ADDRESS" "$launch_mint_address" \
+    "$root_minter_address" || ((failed_checks += 1))
+check_equal "Mint: VOTE_ADDRESS" "$VOTE_ADDRESS" \
+    "$(cast_call "$root_minter_address" "VOTE_ADDRESS()(address)")" || ((failed_checks += 1))
 
 member_max_name_length=$(cast_call "$MEMBER_NFT_ADDRESS" "MAX_NAME_LENGTH()(uint256)" 2>/dev/null || echo "")
 member_max_name_length=$(strip_sci_notation "$member_max_name_length")

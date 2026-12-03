@@ -128,21 +128,19 @@ MEMBERSCOPE_ARGS="$ENCODED"
 encode_args "GroupJoinScopeSource" "constructor(address,address)" \
     "$GROUP_MEMBER_ADDRESS" "$GROUP_ACTION_EXECUTOR_ADDRESS"
 JOINSCOPESOURCE_ARGS="$ENCODED"
-encode_args "TokenMainManager" "constructor(address,address,address,address,address)" \
-    "$GROUP_CHAT_ADDRESS" "$GOV_VOTED_BAN_SOURCE_ADDRESS" "$before_post_plugin" "$after_post_plugin" \
-    "$VOTE_ADDRESS"
+encode_args "TokenMainManager" "constructor(address,address,address,address)" \
+    "$GROUP_CHAT_ADDRESS" "$GOV_VOTED_BAN_SOURCE_ADDRESS" "$before_post_plugin" "$after_post_plugin"
 MAINMANAGER_ARGS="$ENCODED"
-encode_args "TokenGovManager" "constructor(address,address,address,address,address)" \
-    "$GROUP_CHAT_ADDRESS" "$GOV_VOTED_BAN_SOURCE_ADDRESS" "$before_post_plugin" "$after_post_plugin" \
-    "$VOTE_ADDRESS"
+encode_args "TokenGovManager" "constructor(address,address,address,address)" \
+    "$GROUP_CHAT_ADDRESS" "$GOV_VOTED_BAN_SOURCE_ADDRESS" "$before_post_plugin" "$after_post_plugin"
 GOVMANAGER_ARGS="$ENCODED"
-encode_args "GroupActionMainManager" "constructor(address,address,address,address,address,address,uint256)" \
+encode_args "GroupActionMainManager" "constructor(address,address,address,address,address,uint256)" \
     "$GROUP_CHAT_ADDRESS" "$GOV_VOTED_BAN_SOURCE_ADDRESS" "$before_post_plugin" "$after_post_plugin" \
-    "$VOTE_ADDRESS" "$GROUP_ACTION_EXECUTOR_ADDRESS" "$GROUP_CHAT_ACTION_RECENT_ROUNDS"
+    "$GROUP_ACTION_EXECUTOR_ADDRESS" "$GROUP_CHAT_ACTION_RECENT_ROUNDS"
 GROUPACTIONMAINMANAGER_ARGS="$ENCODED"
-encode_args "GroupActionGovManager" "constructor(address,address,address,address,address,address,uint256)" \
+encode_args "GroupActionGovManager" "constructor(address,address,address,address,address,uint256)" \
     "$GROUP_CHAT_ADDRESS" "$GOV_VOTED_BAN_SOURCE_ADDRESS" "$before_post_plugin" "$after_post_plugin" \
-    "$VOTE_ADDRESS" "$GROUP_ACTION_EXECUTOR_ADDRESS" "$GROUP_CHAT_ACTION_RECENT_ROUNDS"
+    "$GROUP_ACTION_EXECUTOR_ADDRESS" "$GROUP_CHAT_ACTION_RECENT_ROUNDS"
 GROUPACTIONGOVMANAGER_ARGS="$ENCODED"
 
 # --watch polls the verification result: a rejection fails the step instead of treating the

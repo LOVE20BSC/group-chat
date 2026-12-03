@@ -5,7 +5,7 @@ import {GroupAdmin} from "../../src/GroupAdmin.sol";
 import {GroupChat} from "../../src/GroupChat.sol";
 import {IGroupChat} from "../../src/interfaces/IGroupChat.sol";
 
-import {MockLOVE20Group} from "../mocks/MockLOVE20Group.sol";
+import {MockERC20Payment, MockLOVE20Group} from "../mocks/MockLOVE20Group.sol";
 import {MockPhase} from "../mocks/MockPhase.sol";
 import {TestBase, Vm} from "./TestBase.sol";
 
@@ -96,6 +96,10 @@ abstract contract GroupChatFixture is TestBase {
     function _activateEmpty() internal {
         vm.prank(chatOwner);
         chat.activateChat(groupId, address(0), address(0), address(0), address(0));
+    }
+
+    function _setRootMinter(address minterAddress) internal {
+        MockERC20Payment(groupNft.LOVE20_TOKEN_ADDRESS()).setMinter(minterAddress);
     }
 
     function _decodeAddress(bytes memory data) internal pure returns (address value) {

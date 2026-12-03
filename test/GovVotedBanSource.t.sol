@@ -52,14 +52,14 @@ contract GovVotedBanSourceTest is GroupChatFixture {
         super.setUp();
         protocol = new MockLOVE20Protocols();
         token = address(protocol);
+        _setRootMinter(address(protocol));
         banSource = new GovVotedBanSource(address(groupNft), MIN_SUPPORT_TO_OPPOSE_MULTIPLIER, BAN_THRESHOLD_RATIO);
-        tokenGovManager =
-            new TokenGovManager(address(chat), address(banSource), address(0), address(0), address(protocol));
+        tokenGovManager = new TokenGovManager(address(chat), address(banSource), address(0), address(0));
         actionMainManager = new GroupActionMainManager(
-            address(chat), address(banSource), address(0), address(0), address(protocol), address(protocol), 3
+            address(chat), address(banSource), address(0), address(0), address(protocol), 3
         );
         actionGovManager = new GroupActionGovManager(
-            address(chat), address(banSource), address(0), address(0), address(protocol), address(protocol), 3
+            address(chat), address(banSource), address(0), address(0), address(protocol), 3
         );
         voter2Id = groupNft.mint(voter2Owner);
     }

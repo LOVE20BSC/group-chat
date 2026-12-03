@@ -10,6 +10,7 @@ contract MockLOVE20Protocols {
     uint256 internal _currentJoinRound = 1;
     address public memberNFTAddress;
     address public phaseAddress;
+    address public mintAddress;
     address internal submitAddress;
     address internal voteAddress;
     address internal stakeAddress;
@@ -33,6 +34,7 @@ contract MockLOVE20Protocols {
     constructor() {
         // The mock plays the phase as well, so the round the managers read is the one it reports.
         phaseAddress = address(this);
+        mintAddress = address(this);
         submitAddress = address(this);
         voteAddress = address(this);
         stakeAddress = address(this);
@@ -57,6 +59,10 @@ contract MockLOVE20Protocols {
 
     function setPhaseAddress(address phaseAddress_) external {
         phaseAddress = phaseAddress_;
+    }
+
+    function setMintAddress(address mintAddress_) external {
+        mintAddress = mintAddress_;
     }
 
     function setSubmitAddress(address submitAddress_) external {
@@ -182,6 +188,10 @@ contract MockLOVE20Protocols {
 
     function MEMBER_NFT_ADDRESS() external view returns (address) {
         return memberNFTAddress;
+    }
+
+    function MINT_ADDRESS() external view returns (address) {
+        return mintAddress;
     }
 
     function VOTE_ADDRESS() external view returns (address) {

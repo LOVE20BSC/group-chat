@@ -5,7 +5,10 @@ import {Script} from "@forge-std/Script.sol";
 import {console2} from "@forge-std/console2.sol";
 
 import {IGroupActionExecutor} from "@action/interfaces/IGroupActionExecutor.sol";
+import {ILaunch} from "@core/interfaces/ILaunch.sol";
+import {ILOVE20Token} from "@core/interfaces/ILOVE20Token.sol";
 import {IMemberNFT} from "@core/interfaces/IMemberNFT.sol";
+import {IMint} from "@core/interfaces/IMint.sol";
 import {IPhase} from "@core/interfaces/IPhase.sol";
 import {IStake} from "@core/interfaces/IStake.sol";
 import {ISubmit, ISubmitErrors} from "@core/interfaces/ISubmit.sol";
@@ -88,7 +91,7 @@ contract DeployGroupChat is Script {
 
         vm.startBroadcast();
         _deployCore(deps, config, deployed);
-        _deployManagers(deps, core, config, deployed);
+        _deployManagers(deps, config, deployed);
         vm.stopBroadcast();
 
         _validateDeployment(deps, core, config, deployed);
@@ -149,6 +152,11 @@ contract DeployGroupChat is Script {
         address launch = IStake(stake).LAUNCH_ADDRESS();
         require(launch.code.length != 0, "Stake.LAUNCH_ADDRESS must be a contract");
         require(launch == core.launch, "Stake.LAUNCH_ADDRESS mismatch");
+
+        address minter = ILOVE20Token(core.love20).MINTER();
+        require(minter.code.length != 0, "LOVE20Token.MINTER must be a contract");
+        require(minter == ILaunch(launch).MINT_ADDRESS(), "LOVE20Token.MINTER mismatch");
+        require(IMint(minter).VOTE_ADDRESS() == core.vote, "Mint.VOTE_ADDRESS mismatch");
 
         require(
             IGroupActionExecutor(deps.groupActionExecutor).MEMBER_NFT_ADDRESS() == deps.groupNft,
@@ -228,7 +236,6 @@ contract DeployGroupChat is Script {
 
     function _deployManagers(
         Dependencies memory deps,
-        CoreAddresses memory core,
         DeployConfig memory config,
         DeployedAddresses memory deployed
     ) internal {
@@ -237,8 +244,7 @@ contract DeployGroupChat is Script {
                 deployed.groupChat,
                 deployed.govVotedBanSource,
                 config.beforePostPlugin,
-                config.afterPostPlugin,
-                core.vote
+                config.afterPostPlugin
             )
         );
         deployed.tokenGovManager = address(
@@ -246,8 +252,7 @@ contract DeployGroupChat is Script {
                 deployed.groupChat,
                 deployed.govVotedBanSource,
                 config.beforePostPlugin,
-                config.afterPostPlugin,
-                core.vote
+                config.afterPostPlugin
             )
         );
         deployed.groupActionMainManager = address(
@@ -256,7 +261,6 @@ contract DeployGroupChat is Script {
                 deployed.govVotedBanSource,
                 config.beforePostPlugin,
                 config.afterPostPlugin,
-                core.vote,
                 deps.groupActionExecutor,
                 config.actionRecentRounds
             )
@@ -267,7 +271,6 @@ contract DeployGroupChat is Script {
                 deployed.govVotedBanSource,
                 config.beforePostPlugin,
                 config.afterPostPlugin,
-                core.vote,
                 deps.groupActionExecutor,
                 config.actionRecentRounds
             )

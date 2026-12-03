@@ -33,7 +33,6 @@ abstract contract GroupActionChatManagerBase is TokenManagerBase, IGroupActionCh
         address banSourceAddress,
         address beforePostPluginAddress,
         address afterPostPluginAddress,
-        address voteAddress,
         address groupActionExecutorAddress,
         uint256 recentRounds
     )
@@ -42,12 +41,12 @@ abstract contract GroupActionChatManagerBase is TokenManagerBase, IGroupActionCh
             banSourceAddress,
             beforePostPluginAddress,
             afterPostPluginAddress,
-            voteAddress
+            IGroupActionExecutor(groupActionExecutorAddress).VOTE_ADDRESS()
         )
     {
         GROUP_ACTION_EXECUTOR_ADDRESS = groupActionExecutorAddress;
         RECENT_ROUNDS = recentRounds;
-        SUBMIT_ADDRESS = IVote(voteAddress).SUBMIT_ADDRESS();
+        SUBMIT_ADDRESS = IVote(VOTE_ADDRESS).SUBMIT_ADDRESS();
     }
 
     function activate(

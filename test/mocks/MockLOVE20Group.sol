@@ -100,12 +100,17 @@ contract MockERC20Payment {
     }
 
     string public symbol = "LOVE20";
+    address public MINTER;
     ApproveMode public approveMode;
     mapping(address => uint256) public balanceOf;
     mapping(address => mapping(address => uint256)) public allowance;
 
     function setSymbol(string calldata symbol_) external {
         symbol = symbol_;
+    }
+
+    function setMinter(address minterAddress) external {
+        MINTER = minterAddress;
     }
 
     function setApproveMode(ApproveMode approveMode_) external {

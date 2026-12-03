@@ -82,9 +82,9 @@ contract GovernanceBanInvariantTest is GroupChatFixture, StdInvariant {
     function setUp() public override {
         super.setUp();
         protocol = new MockLOVE20Protocols();
+        _setRootMinter(address(protocol));
         banSource = new GovVotedBanSource(address(groupNft), MIN_SUPPORT_TO_OPPOSE_MULTIPLIER, BAN_THRESHOLD_RATIO);
-        TokenGovManager manager =
-            new TokenGovManager(address(chat), address(banSource), address(0), address(0), address(protocol));
+        TokenGovManager manager = new TokenGovManager(address(chat), address(banSource), address(0), address(0));
         managerGroupId = manager.activate(address(protocol));
 
         targets[0] = 0xAA01;

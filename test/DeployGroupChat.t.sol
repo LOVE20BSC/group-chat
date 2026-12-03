@@ -74,7 +74,7 @@ contract DeployGroupChatHarness is DeployGroupChat {
         _validateDependencies(deps, core);
         _validateConfig(deps, config);
         _deployCore(deps, config, deployed);
-        _deployManagers(deps, core, config, deployed);
+        _deployManagers(deps, config, deployed);
         _validateDeployment(deps, core, config, deployed);
     }
 
@@ -574,6 +574,35 @@ contract DeployGroupChatTest is TestBase {
         harness.validateDependenciesForTest(deps, coreAddresses);
     }
 
+    function testT199_deployScriptRejectsRootMinterAndDerivedVoteMismatch() public {
+        (
+            MockLOVE20Group memberNFT,
+            MockPhase phase,
+            MockLOVE20Protocols core,
+            MockLOVE20Protocols groupActionExecutor
+        ) = _dependencies();
+        DeployGroupChat.Dependencies memory deps = _deps(memberNFT, phase, groupActionExecutor);
+        DeployGroupChat.CoreAddresses memory coreAddresses = _core(memberNFT, core);
+        DeployGroupChatHarness harness = new DeployGroupChatHarness();
+        MockERC20Payment rootToken = MockERC20Payment(memberNFT.LOVE20_TOKEN_ADDRESS());
+        MockLOVE20Protocols wrongMinter = new MockLOVE20Protocols();
+        wrongMinter.setVoteAddress(address(core));
+
+        rootToken.setMinter(address(wrongMinter));
+        vm.expectRevert("LOVE20Token.MINTER mismatch");
+        harness.validateDependenciesForTest(deps, coreAddresses);
+
+        rootToken.setMinter(address(0xDEAD));
+        vm.expectRevert("LOVE20Token.MINTER must be a contract");
+        harness.validateDependenciesForTest(deps, coreAddresses);
+
+        MockLOVE20Protocols wrongVote = new MockLOVE20Protocols();
+        rootToken.setMinter(address(core));
+        core.setVoteAddress(address(wrongVote));
+        vm.expectRevert("Mint.VOTE_ADDRESS mismatch");
+        harness.validateDependenciesForTest(deps, coreAddresses);
+    }
+
     function testT191_deployScriptWiresPluginSlotsIntoEveryManager() public {
         (
             MockLOVE20Group memberNFT,
@@ -655,7 +684,6 @@ contract DeployGroupChatTest is TestBase {
                         address(0),
                         address(0),
                         address(0),
-                        address(vote),
                         address(groupActionExecutor),
                         3
                     )
@@ -668,7 +696,6 @@ contract DeployGroupChatTest is TestBase {
                         address(0),
                         address(0),
                         address(0),
-                        address(vote),
                         address(groupActionExecutor),
                         3
                     )
@@ -780,16 +807,16 @@ contract DeployGroupChatTest is TestBase {
 
     function testT198A_deployScriptRejectsExecutorMismatchForBothActionManagers() public {
         ActionManagerTestFixture memory fixture = _actionManagerTestFixture();
+        MockLOVE20Protocols wrongExecutor = new MockLOVE20Protocols();
+        wrongExecutor.setVoteAddress(fixture.core.vote);
         {
-            address manager = _newMainActionManager(
-                fixture, fixture.core.vote, address(0xDEAD), fixture.config.actionRecentRounds
-            );
+            address manager =
+                _newMainActionManager(fixture, address(wrongExecutor), fixture.config.actionRecentRounds);
             _expectActionExecutorMismatch(fixture, manager, "GROUP_ACTION_MAIN_MANAGER", "am");
         }
         {
-            address manager = _newGovActionManager(
-                fixture, fixture.core.vote, address(0xDEAD), fixture.config.actionRecentRounds
-            );
+            address manager =
+                _newGovActionManager(fixture, address(wrongExecutor), fixture.config.actionRecentRounds);
             _expectActionExecutorMismatch(fixture, manager, "GROUP_ACTION_GOV_MANAGER", "ag");
         }
     }
@@ -799,7 +826,6 @@ contract DeployGroupChatTest is TestBase {
         {
             address manager = _newMainActionManager(
                 fixture,
-                fixture.core.vote,
                 fixture.dependencies.groupActionExecutor,
                 fixture.config.actionRecentRounds + 1
             );
@@ -808,7 +834,6 @@ contract DeployGroupChatTest is TestBase {
         {
             address manager = _newGovActionManager(
                 fixture,
-                fixture.core.vote,
                 fixture.dependencies.groupActionExecutor,
                 fixture.config.actionRecentRounds + 1
             );
@@ -824,10 +849,10 @@ contract DeployGroupChatTest is TestBase {
         fixture.core.vote = address(wrongSubmitVote);
         fixture.core.stake = address(wrongSubmitVote);
         fixture.core.launch = address(wrongSubmitVote);
+        MockLOVE20Protocols(fixture.dependencies.groupActionExecutor).setVoteAddress(address(wrongSubmitVote));
         {
             address manager = _newMainActionManager(
                 fixture,
-                address(wrongSubmitVote),
                 fixture.dependencies.groupActionExecutor,
                 fixture.config.actionRecentRounds
             );
@@ -836,7 +861,6 @@ contract DeployGroupChatTest is TestBase {
         {
             address manager = _newGovActionManager(
                 fixture,
-                address(wrongSubmitVote),
                 fixture.dependencies.groupActionExecutor,
                 fixture.config.actionRecentRounds
             );
@@ -868,6 +892,8 @@ contract DeployGroupChatTest is TestBase {
     ) internal {
         core.setMemberNFTAddress(address(memberNFT));
         core.setPhaseAddress(address(phase));
+        core.setMintAddress(address(core));
+        MockERC20Payment(memberNFT.LOVE20_TOKEN_ADDRESS()).setMinter(address(core));
         groupActionExecutor.setMemberNFTAddress(address(memberNFT));
         groupActionExecutor.setPhaseAddress(address(phase));
         groupActionExecutor.setSubmitAddress(address(core));
@@ -913,7 +939,6 @@ contract DeployGroupChatTest is TestBase {
 
     function _newMainActionManager(
         ActionManagerTestFixture memory fixture,
-        address voteAddress,
         address groupActionExecutorAddress,
         uint256 recentRounds
     ) internal returns (address) {
@@ -923,7 +948,6 @@ contract DeployGroupChatTest is TestBase {
                 fixture.deployed.govVotedBanSource,
                 fixture.config.beforePostPlugin,
                 fixture.config.afterPostPlugin,
-                voteAddress,
                 groupActionExecutorAddress,
                 recentRounds
             )
@@ -932,7 +956,6 @@ contract DeployGroupChatTest is TestBase {
 
     function _newGovActionManager(
         ActionManagerTestFixture memory fixture,
-        address voteAddress,
         address groupActionExecutorAddress,
         uint256 recentRounds
     ) internal returns (address) {
@@ -942,7 +965,6 @@ contract DeployGroupChatTest is TestBase {
                 fixture.deployed.govVotedBanSource,
                 fixture.config.beforePostPlugin,
                 fixture.config.afterPostPlugin,
-                voteAddress,
                 groupActionExecutorAddress,
                 recentRounds
             )

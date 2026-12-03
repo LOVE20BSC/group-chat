@@ -234,9 +234,9 @@ contract ManagerTest is GroupChatFixture {
         fixture.blockedProtocol = new MockLOVE20Protocols();
         fixture.token = new MockERC20Payment();
         groupNft.setMintPayment(address(fixture.token), 10);
+        fixture.token.setMinter(address(fixture.managedProtocol));
         fixture.token.mint(address(this), 20);
-        fixture.manager =
-            new TokenMainManager(address(chat), address(0), address(0), address(0), address(fixture.managedProtocol));
+        fixture.manager = new TokenMainManager(address(chat), address(0), address(0), address(0));
         fixture.token.approve(address(fixture.manager), 20);
         fixture.managedGroupId = fixture.manager.activate(address(fixture.managedProtocol));
     }

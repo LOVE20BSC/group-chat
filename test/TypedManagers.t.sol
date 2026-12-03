@@ -27,8 +27,7 @@ contract TypedManagersTest is GroupChatFixture {
     function testT110_tokenMainManagerStoresTokenAndCombinesEligibility() public {
         MockLOVE20Protocols protocol = new MockLOVE20Protocols();
         address token = address(protocol);
-        TokenMainManager manager =
-            new TokenMainManager(address(chat), address(0), address(0), address(0), address(protocol));
+        TokenMainManager manager = _newTokenMainManager(address(protocol));
         groupId = _activateToken(manager, token);
 
         assertEq(manager.tokenAddressByGroupId(groupId), token);
@@ -63,8 +62,7 @@ contract TypedManagersTest is GroupChatFixture {
     function testT111_tokenGovManagerStoresParamsAndUsesGovPowerAsVoteWeight() public {
         MockLOVE20Protocols protocol = new MockLOVE20Protocols();
         address token = address(protocol);
-        TokenGovManager manager =
-            new TokenGovManager(address(chat), address(0), address(0), address(0), address(protocol));
+        TokenGovManager manager = _newTokenGovManager(address(protocol));
         vm.recordLogs();
         groupId = manager.activate(token);
         _assertTokenGroupActivated(vm.getRecordedLogs(), address(manager), token, groupId, address(this));
@@ -91,12 +89,12 @@ contract TypedManagersTest is GroupChatFixture {
         MockLOVE20Protocols core = new MockLOVE20Protocols();
         MockLOVE20Protocols groupActionExecutor = new MockLOVE20Protocols();
         address token = address(core);
+        groupActionExecutor.setVoteAddress(address(core));
         GroupActionMainManager manager = new GroupActionMainManager(
             address(chat),
             address(0),
             address(0),
             address(0),
-            address(core),
             address(groupActionExecutor),
             3
         );
@@ -175,12 +173,12 @@ contract TypedManagersTest is GroupChatFixture {
         MockLOVE20Protocols core = new MockLOVE20Protocols();
         MockLOVE20Protocols groupActionExecutor = new MockLOVE20Protocols();
         address token = address(core);
+        groupActionExecutor.setVoteAddress(address(core));
         GroupActionMainManager manager = new GroupActionMainManager(
             address(chat),
             address(0),
             address(0),
             address(0),
-            address(core),
             address(groupActionExecutor),
             3
         );
@@ -384,7 +382,7 @@ contract TypedManagersTest is GroupChatFixture {
         protocol.setCurrentRound(3);
         _configureAction(protocol, token, 11);
         GroupActionMainManager manager = new GroupActionMainManager(
-            address(chat), address(0), address(0), address(0), address(protocol), address(protocol), 3
+            address(chat), address(0), address(0), address(0), address(protocol), 3
         );
         groupId = manager.activate(token, 11);
 
@@ -401,7 +399,7 @@ contract TypedManagersTest is GroupChatFixture {
         address token = address(protocol);
         protocol.setActionsCount(token, 1);
         GroupActionMainManager manager = new GroupActionMainManager(
-            address(chat), address(0), address(0), address(0), address(protocol), address(protocol), 3
+            address(chat), address(0), address(0), address(0), address(protocol), 3
         );
         vm.expectRevert(
             abi.encodeWithSelector(IGroupActionChatManagerErrors.ActionNotExist.selector, token, uint256(0))
@@ -414,7 +412,7 @@ contract TypedManagersTest is GroupChatFixture {
         address token = address(protocol);
         protocol.setActionsCount(token, 3);
         GroupActionMainManager manager = new GroupActionMainManager(
-            address(chat), address(0), address(0), address(0), address(protocol), address(protocol), 3
+            address(chat), address(0), address(0), address(0), address(protocol), 3
         );
         vm.expectRevert(
             abi.encodeWithSelector(IGroupActionChatManagerErrors.ActionNotExist.selector, token, uint256(2))
@@ -428,12 +426,12 @@ contract TypedManagersTest is GroupChatFixture {
         MockLOVE20Protocols otherExecutor = new MockLOVE20Protocols();
         address token = address(core);
         core.setActionsCount(token, 10);
+        groupActionExecutor.setVoteAddress(address(core));
         GroupActionMainManager manager = new GroupActionMainManager(
             address(chat),
             address(0),
             address(0),
             address(0),
-            address(core),
             address(groupActionExecutor),
             3
         );
@@ -470,6 +468,7 @@ contract TypedManagersTest is GroupChatFixture {
         core.setActionsCount(token, 1);
         core.setCurrentRound(10);
         groupActionExecutor.setCurrentJoinRound(10);
+        groupActionExecutor.setVoteAddress(address(core));
         _configureAction(core, groupActionExecutor, token, 1);
 
         GroupActionMainManager manager = new GroupActionMainManager(
@@ -477,7 +476,6 @@ contract TypedManagersTest is GroupChatFixture {
             address(0),
             address(0),
             address(0),
-            address(core),
             address(groupActionExecutor),
             3
         );
@@ -495,8 +493,7 @@ contract TypedManagersTest is GroupChatFixture {
         address token = address(protocol);
         address secondToken = address(secondProtocol);
 
-        TokenMainManager manager =
-            new TokenMainManager(address(chat), address(0), address(0), address(0), address(protocol));
+        TokenMainManager manager = _newTokenMainManager(address(protocol));
         manager.activate(token);
         uint256 secondGroupId = manager.activate(secondToken);
 
@@ -519,8 +516,7 @@ contract TypedManagersTest is GroupChatFixture {
         assertEq(tokens.length, 0);
         assertEq(tokenGroupIds.length, 0);
 
-        TokenGovManager govManager =
-            new TokenGovManager(address(chat), address(0), address(0), address(0), address(protocol));
+        TokenGovManager govManager = _newTokenGovManager(address(protocol));
         govManager.activate(token);
         secondGroupId = govManager.activate(secondToken);
 
@@ -536,8 +532,7 @@ contract TypedManagersTest is GroupChatFixture {
         MockLOVE20Protocols protocol = new MockLOVE20Protocols();
         address token = address(protocol);
         protocol.setLOVE20Token(token, false);
-        TokenGovManager manager =
-            new TokenGovManager(address(chat), address(0), address(0), address(0), address(protocol));
+        TokenGovManager manager = _newTokenGovManager(address(protocol));
 
         vm.expectRevert(abi.encodeWithSelector(IManagerBaseErrors.TokenNotLOVE20.selector, token));
         manager.activate(token);
@@ -550,8 +545,7 @@ contract TypedManagersTest is GroupChatFixture {
         groupNft.setMintPayment(address(payment), 10);
         payment.mint(address(this), 10);
 
-        TokenMainManager manager =
-            new TokenMainManager(address(chat), address(0), address(0), address(0), address(protocol));
+        TokenMainManager manager = _newTokenMainManager(address(protocol));
         payment.approve(address(manager), 10);
 
         groupId = manager.activate(address(protocol));
@@ -565,8 +559,7 @@ contract TypedManagersTest is GroupChatFixture {
         MockERC20Payment token = new MockERC20Payment();
         token.setSymbol(unicode"测试");
 
-        TokenMainManager manager =
-            new TokenMainManager(address(chat), address(0), address(0), address(0), address(protocol));
+        TokenMainManager manager = _newTokenMainManager(address(protocol));
         groupId = _activateToken(manager, address(token));
 
         string memory name = groupNft.groupNameOf(groupId);
@@ -579,8 +572,7 @@ contract TypedManagersTest is GroupChatFixture {
         MockERC20Payment token = new MockERC20Payment();
         token.setSymbol(_repeatAscii("A", 30));
 
-        TokenMainManager manager =
-            new TokenMainManager(address(chat), address(0), address(0), address(0), address(protocol));
+        TokenMainManager manager = _newTokenMainManager(address(protocol));
         groupId = manager.activate(address(token));
 
         string memory name = groupNft.groupNameOf(groupId);
@@ -597,7 +589,7 @@ contract TypedManagersTest is GroupChatFixture {
         _configureAction(protocol, address(token), 42);
 
         GroupActionMainManager manager = new GroupActionMainManager(
-            address(chat), address(0), address(0), address(0), address(protocol), address(protocol), 3
+            address(chat), address(0), address(0), address(0), address(protocol), 3
         );
         groupId = manager.activate(address(token), 42);
 
@@ -612,8 +604,7 @@ contract TypedManagersTest is GroupChatFixture {
         MockERC20Payment love20Payment = MockERC20Payment(groupNft.LOVE20_TOKEN_ADDRESS());
         love20Payment.setSymbol("TestLOVE20");
 
-        TokenMainManager manager =
-            new TokenMainManager(address(chat), address(0), address(0), address(0), address(protocol));
+        TokenMainManager manager = _newTokenMainManager(address(protocol));
 
         MockERC20Payment fits = new MockERC20Payment();
         fits.setSymbol(_repeatAscii("A", 24));
@@ -634,8 +625,7 @@ contract TypedManagersTest is GroupChatFixture {
         MockERC20Payment token = new MockERC20Payment();
         token.setSymbol("!!!");
 
-        TokenMainManager manager =
-            new TokenMainManager(address(chat), address(0), address(0), address(0), address(protocol));
+        TokenMainManager manager = _newTokenMainManager(address(protocol));
         groupId = manager.activate(address(token));
 
         string memory name = groupNft.groupNameOf(groupId);
@@ -652,7 +642,7 @@ contract TypedManagersTest is GroupChatFixture {
         _configureAction(protocol, address(token), 123456);
 
         GroupActionMainManager manager = new GroupActionMainManager(
-            address(chat), address(0), address(0), address(0), address(protocol), address(protocol), 3
+            address(chat), address(0), address(0), address(0), address(protocol), 3
         );
         groupId = manager.activate(address(token), 123456);
 
@@ -669,7 +659,7 @@ contract TypedManagersTest is GroupChatFixture {
         _configureAction(protocol, address(token), 123456);
 
         GroupActionMainManager manager = new GroupActionMainManager(
-            address(chat), address(0), address(0), address(0), address(protocol), address(protocol), 3
+            address(chat), address(0), address(0), address(0), address(protocol), 3
         );
         groupId = manager.activate(address(token), 123456);
 
@@ -685,8 +675,7 @@ contract TypedManagersTest is GroupChatFixture {
         MockERC20Payment token = new MockERC20Payment();
         token.setSymbol(_repeatAscii("A", symbolLength));
 
-        TokenMainManager manager =
-            new TokenMainManager(address(chat), address(0), address(0), address(0), address(protocol));
+        TokenMainManager manager = _newTokenMainManager(address(protocol));
         groupId = manager.activate(address(token));
 
         string memory name = groupNft.groupNameOf(groupId);
@@ -705,7 +694,7 @@ contract TypedManagersTest is GroupChatFixture {
     function testT125_actionPayloadBoundary() public {
         MockLOVE20Protocols protocol = new MockLOVE20Protocols();
         GroupActionMainManager manager = new GroupActionMainManager(
-            address(chat), address(0), address(0), address(0), address(protocol), address(protocol), 3
+            address(chat), address(0), address(0), address(0), address(protocol), 3
         );
 
         MockERC20Payment normalFits = new MockERC20Payment();
@@ -754,7 +743,7 @@ contract TypedManagersTest is GroupChatFixture {
         _configureAction(protocol, address(token), 42);
 
         GroupActionMainManager manager = new GroupActionMainManager(
-            address(chat), address(0), address(0), address(0), address(protocol), address(protocol), 3
+            address(chat), address(0), address(0), address(0), address(protocol), 3
         );
         groupId = manager.activate(address(token), 42);
 
@@ -766,8 +755,7 @@ contract TypedManagersTest is GroupChatFixture {
     function testT127_tokenManagerFitsAtMinimumNameLength() public {
         groupNft.setMaxGroupNameLength(11);
         MockLOVE20Protocols protocol = new MockLOVE20Protocols();
-        TokenMainManager manager =
-            new TokenMainManager(address(chat), address(0), address(0), address(0), address(protocol));
+        TokenMainManager manager = _newTokenMainManager(address(protocol));
 
         MockERC20Payment fits = new MockERC20Payment();
         fits.setSymbol("AAA");
@@ -789,8 +777,7 @@ contract TypedManagersTest is GroupChatFixture {
         love20Payment.setSymbol("TestLOVE20");
 
         MockLOVE20Protocols protocol = new MockLOVE20Protocols();
-        TokenMainManager manager =
-            new TokenMainManager(address(chat), address(0), address(0), address(0), address(protocol));
+        TokenMainManager manager = _newTokenMainManager(address(protocol));
         MockERC20Payment token = new MockERC20Payment();
         token.setSymbol("A");
 
@@ -800,19 +787,52 @@ contract TypedManagersTest is GroupChatFixture {
         _assertHexFrom(name, 3);
     }
 
+    function testT129_managerVotesDeriveFromRootTokenAndExecutor() public {
+        MockLOVE20Protocols tokenVote = new MockLOVE20Protocols();
+        MockLOVE20Protocols tokenMinter = new MockLOVE20Protocols();
+        MockLOVE20Protocols actionVote = new MockLOVE20Protocols();
+        MockLOVE20Protocols actionExecutor = new MockLOVE20Protocols();
+        tokenMinter.setVoteAddress(address(tokenVote));
+        _setRootMinter(address(tokenMinter));
+        actionExecutor.setVoteAddress(address(actionVote));
+
+        TokenMainManager tokenMainManager =
+            new TokenMainManager(address(chat), address(0), address(0), address(0));
+        TokenGovManager tokenGovManager =
+            new TokenGovManager(address(chat), address(0), address(0), address(0));
+        GroupActionMainManager actionMainManager = new GroupActionMainManager(
+            address(chat), address(0), address(0), address(0), address(actionExecutor), 3
+        );
+        GroupActionGovManager actionGovManager = new GroupActionGovManager(
+            address(chat), address(0), address(0), address(0), address(actionExecutor), 3
+        );
+
+        assertTrue(address(tokenVote) != address(actionVote));
+        assertEq(tokenMainManager.VOTE_ADDRESS(), address(tokenVote));
+        assertEq(tokenGovManager.VOTE_ADDRESS(), address(tokenVote));
+        assertEq(actionMainManager.VOTE_ADDRESS(), address(actionVote));
+        assertEq(actionGovManager.VOTE_ADDRESS(), address(actionVote));
+        assertEq(tokenMainManager.STAKE_ADDRESS(), address(tokenVote));
+        assertEq(tokenGovManager.STAKE_ADDRESS(), address(tokenVote));
+        assertEq(actionMainManager.STAKE_ADDRESS(), address(actionVote));
+        assertEq(actionGovManager.STAKE_ADDRESS(), address(actionVote));
+        assertEq(actionMainManager.SUBMIT_ADDRESS(), address(actionVote));
+        assertEq(actionGovManager.SUBMIT_ADDRESS(), address(actionVote));
+    }
+
     function testT180_managerTypeCodesAreNonEmptyAndDistinct() public {
         MockLOVE20Protocols protocol = new MockLOVE20Protocols();
         address[4] memory managers = [
-            address(new TokenMainManager(address(chat), address(0), address(0), address(0), address(protocol))),
-            address(new TokenGovManager(address(chat), address(0), address(0), address(0), address(protocol))),
+            address(_newTokenMainManager(address(protocol))),
+            address(_newTokenGovManager(address(protocol))),
             address(
                 new GroupActionMainManager(
-                    address(chat), address(0), address(0), address(0), address(protocol), address(protocol), 3
+                    address(chat), address(0), address(0), address(0), address(protocol), 3
                 )
             ),
             address(
                 new GroupActionGovManager(
-                    address(chat), address(0), address(0), address(0), address(protocol), address(protocol), 3
+                    address(chat), address(0), address(0), address(0), address(protocol), 3
                 )
             )
         ];
@@ -834,6 +854,16 @@ contract TypedManagersTest is GroupChatFixture {
         return manager.activate(token);
     }
 
+    function _newTokenMainManager(address voteAddress) internal returns (TokenMainManager) {
+        _setRootMinter(voteAddress);
+        return new TokenMainManager(address(chat), address(0), address(0), address(0));
+    }
+
+    function _newTokenGovManager(address voteAddress) internal returns (TokenGovManager) {
+        _setRootMinter(voteAddress);
+        return new TokenGovManager(address(chat), address(0), address(0), address(0));
+    }
+
     function _newActionManagers(
         MockLOVE20Protocols core,
         MockLOVE20Protocols executor
@@ -844,11 +874,12 @@ contract TypedManagersTest is GroupChatFixture {
             IGroupActionChatManager govManager
         )
     {
+        executor.setVoteAddress(address(core));
         mainManager = new GroupActionMainManager(
-            address(chat), address(0), address(0), address(0), address(core), address(executor), 3
+            address(chat), address(0), address(0), address(0), address(executor), 3
         );
         govManager = new GroupActionGovManager(
-            address(chat), address(0), address(0), address(0), address(core), address(executor), 3
+            address(chat), address(0), address(0), address(0), address(executor), 3
         );
     }
 

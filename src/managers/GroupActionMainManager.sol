@@ -11,7 +11,6 @@ contract GroupActionMainManager is GroupActionChatManagerBase {
         address banSourceAddress,
         address beforePostPluginAddress,
         address afterPostPluginAddress,
-        address voteAddress,
         address groupActionExecutorAddress,
         uint256 recentRounds
     )
@@ -20,7 +19,6 @@ contract GroupActionMainManager is GroupActionChatManagerBase {
             banSourceAddress,
             beforePostPluginAddress,
             afterPostPluginAddress,
-            voteAddress,
             groupActionExecutorAddress,
             recentRounds
         )

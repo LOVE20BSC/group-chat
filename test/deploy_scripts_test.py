@@ -40,6 +40,7 @@ CORE_ADDRESSES = {
     "LOVE20_TOKEN_ADDRESS": "0x" + "55" * 20,
     "MEMBER_NFT_ADDRESS": "0x" + "11" * 20,
     "PHASE_ADDRESS": "0x" + "22" * 20,
+    "MINT_ADDRESS": "0x" + "33" * 20,
     "SUBMIT_ADDRESS": "0x" + "66" * 20,
     "VOTE_ADDRESS": "0x" + "77" * 20,
     "STAKE_ADDRESS": "0x" + "88" * 20,
@@ -218,6 +219,16 @@ def fake_tool(tool, args):
             if signature == "VOTE_ADDRESS()(address)" and args[1] == os.environ.get("BAD_MANAGER_VOTE"):
                 print("0x" + "00" * 20)
                 return 0
+            if signature == "MINTER()(address)" and os.environ.get("BAD_ROOT_MINTER"):
+                print("0x" + "00" * 20)
+                return 0
+            if (
+                signature == "VOTE_ADDRESS()(address)"
+                and args[1] == data["core"]["MINT_ADDRESS"]
+                and os.environ.get("BAD_MINT_VOTE")
+            ):
+                print("0x" + "00" * 20)
+                return 0
             if signature == "SUBMIT_ADDRESS()(address)" and args[1] == os.environ.get("BAD_MANAGER_SUBMIT"):
                 print("0x" + "00" * 20)
                 return 0
@@ -238,6 +249,8 @@ def fake_tool(tool, args):
                 "ORIGIN_PHASE_BLOCKS()(uint256)": "100",
                 "SUBMIT_ADDRESS()(address)": data["core"]["SUBMIT_ADDRESS"],
                 "VOTE_ADDRESS()(address)": data["core"]["VOTE_ADDRESS"],
+                "MINT_ADDRESS()(address)": data["core"]["MINT_ADDRESS"],
+                "MINTER()(address)": data["core"]["MINT_ADDRESS"],
                 "STAKE_ADDRESS()(address)": data["core"]["STAKE_ADDRESS"],
                 "LAUNCH_ADDRESS()(address)": data["core"]["LAUNCH_ADDRESS"],
                 "MEMBER_NFT_ADDRESS()(address)": data["core"]["MEMBER_NFT_ADDRESS"],
@@ -972,6 +985,25 @@ def main():
                 output = result.stdout + result.stderr
                 assert f"{field}: VOTE_ADDRESS" in output, (field, output)
 
+        def assert_root_vote_binding_failures():
+            result, _ = run(
+                "21_check.sh",
+                False,
+                MOCK_CHECK_OK="1",
+                BAD_ROOT_MINTER="1",
+            )
+            output = result.stdout + result.stderr
+            assert "LOVE20Token: MINTER == Launch.MINT_ADDRESS" in output, output
+
+            result, _ = run(
+                "21_check.sh",
+                False,
+                MOCK_CHECK_OK="1",
+                BAD_MINT_VOTE="1",
+            )
+            output = result.stdout + result.stderr
+            assert "Mint: VOTE_ADDRESS" in output, output
+
         def assert_exact_type_code_presentation():
             presentation_modes = {
                 "TOKEN_MAIN_MANAGER_ADDRESS": "wrong-case",
@@ -1182,15 +1214,28 @@ def main():
             verify_calls = [call for call in log if call[:2] == ["forge", "verify-contract"]]
             assert len(verify_calls) == len(ADDRESS_FIELDS), verify_calls
             encoded = [call for call in log if call[:2] == ["cast", "abi-encode"]]
-            group_chat_encoding = next(
-                call for call in encoded
-                if call[2] == "constructor(address,address,address,address,address,address,uint256)"
-            )
-            assert group_chat_encoding[7:] == [
-                CORE_ADDRESSES["VOTE_ADDRESS"],
-                ACTION_ADDRESSES["GROUP_ACTION_EXECUTOR_ADDRESS"],
-                GROUP_CHAT_PARAMS["GROUP_CHAT_ACTION_RECENT_ROUNDS"],
-            ], group_chat_encoding
+            token_manager_signature = "constructor(address,address,address,address)"
+            token_manager_encodings = [
+                call for call in encoded if call[2] == token_manager_signature
+            ]
+            assert len(token_manager_encodings) == 2, token_manager_encodings
+            for encoding in token_manager_encodings:
+                assert encoding[3:] == [
+                    addresses["GROUP_CHAT_ADDRESS"],
+                    addresses["GOV_VOTED_BAN_SOURCE_ADDRESS"],
+                    "0x0000000000000000000000000000000000000000",
+                    "0x0000000000000000000000000000000000000000",
+                ], encoding
+            action_manager_signature = "constructor(address,address,address,address,address,uint256)"
+            action_manager_encodings = [
+                call for call in encoded if call[2] == action_manager_signature
+            ]
+            assert len(action_manager_encodings) == 2, action_manager_encodings
+            for encoding in action_manager_encodings:
+                assert encoding[7:] == [
+                    ACTION_ADDRESSES["GROUP_ACTION_EXECUTOR_ADDRESS"],
+                    GROUP_CHAT_PARAMS["GROUP_CHAT_ACTION_RECENT_ROUNDS"],
+                ], encoding
             write_account()
             result, log = run("31_verify.sh", False, ETHERSCAN_API_KEY="inherited-key")
             assert "ETHERSCAN_API_KEY" in result.stderr, result.stderr
@@ -1221,6 +1266,7 @@ def main():
             ("17 21 校验两套 GroupAction Manager 的专属绑定", assert_group_action_binding_failures),
             ("18 21 按完整 typed revert 校验 Submit proposalExecutor ABI", assert_submit_proposal_executor_probe),
             ("19 21 精确校验 TYPE_CODE 字符串 presentation", assert_exact_type_code_presentation),
+            ("20 21 校验根 Token MINTER 与派生 Vote", assert_root_vote_binding_failures),
         ]
         failed = 0
         for name, body in cases:
