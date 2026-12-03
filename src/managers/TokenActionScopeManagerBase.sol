@@ -2,7 +2,7 @@
 pragma solidity =0.8.37;
 
 import {TokenManagerBase} from "./TokenManagerBase.sol";
-import {ITokenActionScopeManagerBase} from "../interfaces/managers/ITokenActionScopeManagerBase.sol";
+import {ITokenActionScopeManagerBase} from "../interfaces/managers/IGroupActionChatManager.sol";
 import {IActionTarget} from "@action/interfaces/IActionTarget.sol";
 import {ISubmit} from "@core/interfaces/ISubmit.sol";
 import {IVote} from "@core/interfaces/IVote.sol";

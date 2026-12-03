@@ -2,7 +2,7 @@
 pragma solidity =0.8.37;
 
 import {IManagerBase, IManagerBaseErrors} from "../src/interfaces/managers/IManagerBase.sol";
-import {ITokenActionScopeManagerBaseErrors} from "../src/interfaces/managers/ITokenActionScopeManagerBase.sol";
+import {ITokenActionScopeManagerBaseErrors} from "../src/interfaces/managers/IGroupActionChatManager.sol";
 
 import {TokenActionGovManager} from "../src/managers/GroupActionGovManager.sol";
 import {TokenActionMainManager} from "../src/managers/GroupActionMainManager.sol";

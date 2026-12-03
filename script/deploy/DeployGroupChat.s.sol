@@ -23,7 +23,7 @@ import {IGovVotedBanSource} from "../../src/interfaces/sources/ban/IGovVotedBanS
 import {IGroupJoinScopeSource} from "../../src/interfaces/sources/scope/IGroupJoinScopeSource.sol";
 import {IGroupMemberScope} from "../../src/interfaces/sources/scope/IGroupMemberScope.sol";
 import {IManagerBase} from "../../src/interfaces/managers/IManagerBase.sol";
-import {ITokenActionScopeManagerBase} from "../../src/interfaces/managers/ITokenActionScopeManagerBase.sol";
+import {ITokenActionScopeManagerBase} from "../../src/interfaces/managers/IGroupActionChatManager.sol";
 import {TokenActionGovManager} from "../../src/managers/GroupActionGovManager.sol";
 import {TokenActionMainManager} from "../../src/managers/GroupActionMainManager.sol";
 import {TokenGovManager} from "../../src/managers/TokenGovManager.sol";

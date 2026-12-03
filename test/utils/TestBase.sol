@@ -5,7 +5,7 @@ import {IGroupChat} from "../../src/interfaces/IGroupChat.sol";
 import {IGroupChatBanList} from "../../src/interfaces/IGroupChatBanList.sol";
 import {IGroupMember} from "../../src/interfaces/IGroupMember.sol";
 import {IGovVotedBanSource} from "../../src/interfaces/sources/ban/IGovVotedBanSource.sol";
-import {ITokenActionScopeManagerBase} from "../../src/interfaces/managers/ITokenActionScopeManagerBase.sol";
+import {ITokenActionScopeManagerBase} from "../../src/interfaces/managers/IGroupActionChatManager.sol";
 import {ITokenScopeManagerBase} from "../../src/interfaces/managers/ITokenScopeManagerBase.sol";
 
 interface Vm {
