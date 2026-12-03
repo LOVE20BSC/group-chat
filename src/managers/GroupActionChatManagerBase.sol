@@ -1,14 +1,13 @@
 // SPDX-License-Identifier: MIT
 pragma solidity =0.8.37;
 
+import {TokenManagerBase} from "./TokenManagerBase.sol";
+import {IGroupActionChatManager} from "../interfaces/managers/IGroupActionChatManager.sol";
 import {IGroupActionExecutor} from "@action/interfaces/IGroupActionExecutor.sol";
 import {ExecutorMode, ISubmit} from "@core/interfaces/ISubmit.sol";
 import {IVote} from "@core/interfaces/IVote.sol";
 import {Pagination} from "@libs/Pagination.sol";
 import {Strings} from "@openzeppelin/contracts/utils/Strings.sol";
-
-import {IGroupActionChatManager} from "../interfaces/managers/IGroupActionChatManager.sol";
-import {TokenManagerBase} from "./TokenManagerBase.sol";
 
 abstract contract GroupActionChatManagerBase is TokenManagerBase, IGroupActionChatManager {
     address public immutable GROUP_ACTION_EXECUTOR_ADDRESS;
@@ -27,52 +26,6 @@ abstract contract GroupActionChatManagerBase is TokenManagerBase, IGroupActionCh
     // tokenAddress => managed actionIds, in activation order
     mapping(address => uint256[]) internal _actionIdsByTokenAddress;
 
-    // forge-lint: disable-next-item(missing-zero-check)
-    constructor(
-        address groupChatAddress,
-        address banSourceAddress,
-        address beforePostPluginAddress,
-        address afterPostPluginAddress,
-        address groupActionExecutorAddress,
-        uint256 recentRounds
-    )
-        TokenManagerBase(
-            groupChatAddress,
-            banSourceAddress,
-            beforePostPluginAddress,
-            afterPostPluginAddress,
-            IGroupActionExecutor(groupActionExecutorAddress).VOTE_ADDRESS()
-        )
-    {
-        GROUP_ACTION_EXECUTOR_ADDRESS = groupActionExecutorAddress;
-        RECENT_ROUNDS = recentRounds;
-        SUBMIT_ADDRESS = IVote(VOTE_ADDRESS).SUBMIT_ADDRESS();
-    }
-
-    function activate(
-        address tokenAddress,
-        uint256 actionId
-    ) external returns (uint256 groupId) {
-        _checkLOVE20Token(tokenAddress);
-        _checkNotManaged(_groupIdByActionId[tokenAddress][actionId]);
-        _checkInitializedAction(tokenAddress, actionId);
-
-        string memory symbol = _tokenNamePayload(tokenAddress);
-        string memory action = Strings.toString(actionId);
-        string memory payload = bytes(symbol).length == 0 ? action : string(abi.encodePacked(symbol, "_", action));
-        groupId = _mintManagedGroupForPayload(payload);
-        _managedActionByGroupId[groupId] = ManagedAction({tokenAddress: tokenAddress, actionId: actionId});
-        _groupIdByActionId[tokenAddress][actionId] = groupId;
-        _actionIdsByTokenAddress[tokenAddress].push(actionId);
-        _activateManagedGroup(groupId);
-        emit GroupActionChatActivated({
-            tokenAddress: tokenAddress,
-            actionId: actionId,
-            groupId: groupId,
-            operator: msg.sender
-        });
-    }
-
     function actionByGroupId(uint256 groupId)
         external
         view
@@ -90,6 +43,60 @@ abstract contract GroupActionChatManagerBase is TokenManagerBase, IGroupActionCh
         uint256 actionId
     ) external view returns (uint256 groupId) {
         return _groupIdByActionId[tokenAddress][actionId];
+    }
+
+    // forge-lint: disable-next-item(missing-zero-check)
+    constructor(
+        address groupChatAddress,
+        address banSourceAddress,
+        address beforePostPluginAddress,
+        address afterPostPluginAddress,
+        address groupActionExecutorAddress,
+        uint256 recentRounds
+    ) TokenManagerBase(
+        groupChatAddress,
+        banSourceAddress,
+        beforePostPluginAddress,
+        afterPostPluginAddress,
+        IGroupActionExecutor(groupActionExecutorAddress).VOTE_ADDRESS()
+    ) {
+        GROUP_ACTION_EXECUTOR_ADDRESS = groupActionExecutorAddress;
+        RECENT_ROUNDS = recentRounds;
+        SUBMIT_ADDRESS = IVote(VOTE_ADDRESS).SUBMIT_ADDRESS();
+    }
+
+    function activate(
+        address tokenAddress,
+        uint256 actionId
+    ) external returns (uint256 groupId) {
+        return _activateManagedAction(tokenAddress, actionId);
+    }
+
+    function actions(
+        address tokenAddress,
+        uint256 offset,
+        uint256 limit,
+        bool reverse
+    )
+        external
+        view
+        returns (
+            uint256[] memory actionIds,
+            uint256[] memory groupIds,
+            uint256 totalCount
+        )
+    {
+        uint256[] storage source = _actionIdsByTokenAddress[tokenAddress];
+        totalCount = source.length;
+        uint256 count = Pagination.pageCount(totalCount, offset, limit);
+        actionIds = new uint256[](count);
+        groupIds = new uint256[](count);
+
+        for (uint256 i = 0; i < count; i++) {
+            uint256 actionId = source[Pagination.pageIndex(totalCount, offset, i, reverse)];
+            actionIds[i] = actionId;
+            groupIds[i] = _groupIdByActionId[tokenAddress][actionId];
+        }
     }
 
     function groupIdsByActionIds(
@@ -123,47 +130,16 @@ abstract contract GroupActionChatManagerBase is TokenManagerBase, IGroupActionCh
         }
     }
 
-    function actions(
-        address tokenAddress,
-        uint256 offset,
-        uint256 limit,
-        bool reverse
-    )
-        external
-        view
-        returns (
-            uint256[] memory actionIds,
-            uint256[] memory groupIds,
-            uint256 totalCount
-        )
-    {
-        uint256[] storage source = _actionIdsByTokenAddress[tokenAddress];
-        totalCount = source.length;
-        uint256 count = Pagination.pageCount(totalCount, offset, limit);
-        actionIds = new uint256[](count);
-        groupIds = new uint256[](count);
-
-        for (uint256 i = 0; i < count; i++) {
-            uint256 actionId = source[Pagination.pageIndex(totalCount, offset, i, reverse)];
-            actionIds[i] = actionId;
-            groupIds[i] = _groupIdByActionId[tokenAddress][actionId];
-        }
-    }
-
     function voteWeight(
         uint256 groupId,
         uint256 voterId
-    ) public view returns (uint256) {
+    ) external view returns (uint256) {
         ManagedAction storage action = _managedActionByGroupId[groupId];
-        if (action.tokenAddress == address(0)) {
+        address tokenAddress = action.tokenAddress;
+        if (tokenAddress == address(0)) {
             return 0;
         }
-        return IVote(VOTE_ADDRESS).voteAmountByMemberIdByProposalId(
-            action.tokenAddress,
-            IVote(VOTE_ADDRESS).currentRound(),
-            voterId,
-            action.actionId
-        );
+        return _currentActionVoteWeight(tokenAddress, action.actionId, voterId);
     }
 
     function isSenderAllowed(
@@ -181,11 +157,37 @@ abstract contract GroupActionChatManagerBase is TokenManagerBase, IGroupActionCh
         uint256 senderId
     ) internal view virtual returns (bool);
 
+    function _activateManagedAction(
+        address tokenAddress,
+        uint256 actionId
+    ) internal returns (uint256 groupId) {
+        _checkLOVE20Token(tokenAddress);
+        _checkNotManaged(_groupIdByActionId[tokenAddress][actionId]);
+        _checkExistingAction(tokenAddress, actionId);
+
+        string memory symbol = _tokenNamePayload(tokenAddress);
+        string memory action = Strings.toString(actionId);
+        string memory payload = bytes(symbol).length == 0 ? action : string(abi.encodePacked(symbol, "_", action));
+        groupId = _mintManagedGroupForPayload(payload);
+        // forge-lint: disable-next-item(missing-events-access-control)
+        _managedActionByGroupId[groupId] = ManagedAction({tokenAddress: tokenAddress, actionId: actionId});
+        // forge-lint: disable-next-item(missing-events-access-control)
+        _groupIdByActionId[tokenAddress][actionId] = groupId;
+        _actionIdsByTokenAddress[tokenAddress].push(actionId);
+        _activateManagedGroup(groupId);
+        emit GroupActionChatActivated({
+            tokenAddress: tokenAddress,
+            actionId: actionId,
+            groupId: groupId,
+            operator: msg.sender
+        });
+    }
+
     function _managedTokenAddress(uint256 groupId) internal view override returns (address) {
         return _managedActionByGroupId[groupId].tokenAddress;
     }
 
-    function _checkInitializedAction(
+    function _checkExistingAction(
         address tokenAddress,
         uint256 actionId
     ) internal view {
@@ -235,4 +237,17 @@ abstract contract GroupActionChatManagerBase is TokenManagerBase, IGroupActionCh
         return false;
     }
 
+    function _currentActionVoteWeight(
+        address tokenAddress,
+        uint256 actionId,
+        uint256 memberId
+    )
+        internal
+        view
+        returns (uint256)
+    {
+        return IVote(VOTE_ADDRESS).voteAmountByMemberIdByProposalId(
+            tokenAddress, IVote(VOTE_ADDRESS).currentRound(), memberId, actionId
+        );
+    }
 }

@@ -41,7 +41,11 @@ contract GroupActionMainManager is GroupActionChatManagerBase {
         address tokenAddress,
         uint256 actionId,
         uint256 memberId
-    ) internal view returns (bool) {
+    )
+        internal
+        view
+        returns (bool)
+    {
         if (currentPhase() < 2) {
             return false;
         }
