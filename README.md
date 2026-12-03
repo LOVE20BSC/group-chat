@@ -8,16 +8,16 @@ Group Chat 负责公开链上群聊业务（`GroupChat`、`GroupAdmin`、`GroupM
 
 | 子模块 | 用途 |
 | --- | --- |
-| `lib/action` | Action 层接口的来源；本仓的 `core`、`libs` 与 OpenZeppelin 从该子模块的嵌套依赖解析 |
+| `lib/action` | Action 层接口的来源；Core 依赖、`libs` 与 OpenZeppelin 从该子模块的嵌套依赖解析 |
 | `lib/forge-std` | 测试与脚本 |
 
-自有接口以 `matt-gov` 的 `interfaces/group-chat/` 为唯一来源，实现前冻结为 ABI 对账基准；仓库实现完成后接口迁入本仓 `src/interfaces/`。Action 的接口不走暂存副本，通过 `@action/` 别名（指向 `lib/action/src/`）导入，例如 `@action/interfaces/...`；Core 通过 `@core/` 别名（指向 `lib/action/lib/core/src/`）导入，`libs` 经 `@libs/`（指向 `lib/action/lib/core/lib/libs/src/`）解析，路径见 `remappings.txt`。`lib/action` 须与 `action` 的 `main` 同步；升级时必须同步其嵌套子模块与 `action` 的 `foundry.lock`，并重跑本仓完整构建与测试。
+自有函数、事件和错误的 ABI 以本仓 `src/interfaces/` 为唯一来源。Action 的接口不走暂存副本，通过 `@action/` 别名（指向 `lib/action/src/`）导入，例如 `@action/interfaces/...`；Core 通过 `@core/` 别名（指向 `lib/action/lib/core/src/`）导入，`libs` 经 `@libs/`（指向 `lib/action/lib/core/lib/libs/src/`）解析，路径见 `remappings.txt`。四类托管群 Manager 都直接接收 Core `Vote` 地址，公开 `VOTE_ADDRESS`，并从 Vote 派生 `Stake`、`Launch` 与 `Phase`。`TokenMainManager`（`tm`）与 `TokenGovManager`（`tg`）按代币配置发言资格；`GroupActionMainManager`（`am`）允许最近治理轮投过票或当前参与行动的成员，`GroupActionGovManager`（`ag`）只检查最近治理轮投票。两个链群行动 Manager 都公开 `SUBMIT_ADDRESS`、`GROUP_ACTION_EXECUTOR_ADDRESS` 与 `RECENT_ROUNDS`。`lib/action` 须与 `action` 的 `main` 同步；升级时必须同步其嵌套子模块与 `action` 的 `foundry.lock`，并重跑本仓完整构建与测试。
 
-依赖版本固定在同一提交的 `.gitmodules` + `foundry.lock`（仅直接子模块；`core`/`libs`/OpenZeppelin 由 `lib/action` 的 commit 固定），跨仓解析路径固定在 `remappings.txt`；规则见 [合约开发规范](https://github.com/LOVE20BSC/matt-gov/blob/main/docs/dev-standards.md) §3.2。
+依赖版本由子模块 gitlink 与 `foundry.lock` 在同一提交固定（lock 仅记录直接子模块；`core`/`libs`/OpenZeppelin 由 `lib/action` 的 commit 固定）。`.gitmodules` 只声明子模块路径与 URL，不承担版本固定；跨仓解析路径固定在 `remappings.txt`。规则见 [合约开发规范](https://github.com/LOVE20BSC/matt-gov/blob/main/docs/dev-standards.md) §3.2。
 
 ## 当前状态
 
-- 已交付 12 个部署合约（`GroupChat` / `GroupAdmin` / `GroupMember` / `GroupChatBanList` / 两个 ban 与 scope 源 / 四个 Manager）、14 个测试套件（178 个用例）、部署脚本与事件工具链；编译基线为 Solidity `0.8.37`、Foundry `1.8.1`、`evm_version = "osaka"`，不使用 `via_ir`。
+- 已交付 12 个部署合约（`GroupChat` / `GroupAdmin` / `GroupMember` / `GroupChatBanList` / 两个 ban 与 scope 源 / 四个 Manager）、14 个测试套件、部署脚本与事件工具链；编译基线为 Solidity `0.8.37`、Foundry `1.8.1`、`evm_version = "osaka"`，不使用 `via_ir`。
 - 迁移范围见 [group-chat 规格](https://github.com/LOVE20BSC/matt-gov/blob/main/docs/specs/group-chat/README.md)，差异见 [CHANGES-group-chat.md](https://github.com/LOVE20BSC/matt-gov/blob/main/docs/specs/CHANGES-group-chat.md)。
 
 ## 构建与测试
@@ -28,7 +28,8 @@ forge build --force --deny warnings   # 编译与告警门禁
 forge build --sizes                   # 24KB 上限
 forge lint                            # 静态检查
 forge test                            # 14 套件
-python3 test/deploy_scripts_test.py   # 部署脚本回归（14 个用例）
+python3 test/deploy_scripts_test.py   # 19 个自包含部署脚本用例与地址生成器 fixture
+python3 script/network/sync-anvil-addresses.py --check  # 新 canonical 导出与地址快照就绪后执行
 python3 script/events/check-events.py # 事件 ABI 与规格清单
 ```
 

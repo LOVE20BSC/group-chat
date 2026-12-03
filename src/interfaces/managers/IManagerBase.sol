@@ -36,5 +36,7 @@ interface IManagerBase is IPostScopeSource, IBanVoteWeightSource, IERC721Receive
 
     function PHASE_ADDRESS() external view returns (address);
 
+    function VOTE_ADDRESS() external view returns (address);
+
     function currentPhase() external view returns (uint256);
 }

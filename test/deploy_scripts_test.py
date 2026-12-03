@@ -14,7 +14,9 @@ import stat
 import subprocess
 import sys
 import tempfile
+import threading
 import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 SECRET_PASSWORD = "do-not-print-this-password"
@@ -30,8 +32,8 @@ ADDRESS_FIELDS = [
     "GROUP_JOIN_SCOPE_SOURCE_ADDRESS",
     "TOKEN_MAIN_MANAGER_ADDRESS",
     "TOKEN_GOV_MANAGER_ADDRESS",
-    "TOKEN_ACTION_GOV_MANAGER_ADDRESS",
-    "TOKEN_ACTION_MAIN_MANAGER_ADDRESS",
+    "GROUP_ACTION_MAIN_MANAGER_ADDRESS",
+    "GROUP_ACTION_GOV_MANAGER_ADDRESS",
 ]
 
 CORE_ADDRESSES = {
@@ -45,8 +47,57 @@ CORE_ADDRESSES = {
 }
 
 ACTION_ADDRESSES = {
-    "ACTION_TARGET_ADDRESS": "0x" + "33" * 20,
     "GROUP_ACTION_EXECUTOR_ADDRESS": "0x" + "44" * 20,
+}
+
+def _fixture_address(value: int) -> str:
+    return f"0x{value:040x}"
+
+
+ANVIL_ADDRESS_FILES = (
+    "addresses.core.params",
+    "addresses.action.params",
+    "addresses.group-chat.params",
+)
+
+ANVIL_CORE_ADDRESSES = {
+    field: _fixture_address(0xC000 + index)
+    for index, field in enumerate((
+        "LOVE20_TOKEN_ADDRESS",
+        "MEMBER_NFT_ADDRESS",
+        "PHASE_ADDRESS",
+        "LAUNCH_ADDRESS",
+        "MINT_ADDRESS",
+        "STAKE_ADDRESS",
+        "SUBMIT_ADDRESS",
+        "VOTE_ADDRESS",
+    ))
+}
+
+ANVIL_ACTION_EXECUTOR_ADDRESSES = {
+    field: _fixture_address(0xA000 + index)
+    for index, field in enumerate((
+        "LP_EXECUTOR_ADDRESS",
+        "GROUP_ACTION_EXECUTOR_ADDRESS",
+        "GROUP_SERVICE_EXECUTOR_ADDRESS",
+    ))
+}
+
+ANVIL_ACTION_LIBRARY_ADDRESSES = {
+    field: _fixture_address(0xA100 + index)
+    for index, field in enumerate((
+        "GROUP_ACTION_JOIN_LIBRARY_ADDRESS",
+        "GROUP_ACTION_MANAGER_LIBRARY_ADDRESS",
+        "GROUP_ACTION_REWARDS_LIBRARY_ADDRESS",
+        "GROUP_ACTION_VERIFY_LIBRARY_ADDRESS",
+        "GROUP_SERVICE_MEMBER_REWARDS_LIBRARY_ADDRESS",
+        "GROUP_SERVICE_RECIPIENTS_LIBRARY_ADDRESS",
+    ))
+}
+
+ANVIL_GROUP_CHAT_ADDRESSES = {
+    field: _fixture_address(0x6000 + index)
+    for index, field in enumerate(ADDRESS_FIELDS)
 }
 
 GROUP_CHAT_PARAMS = {
@@ -59,9 +110,53 @@ GROUP_CHAT_PARAMS = {
 MANAGER_TYPE_CODES = {
     "TOKEN_MAIN_MANAGER_ADDRESS": "tm",
     "TOKEN_GOV_MANAGER_ADDRESS": "tg",
-    "TOKEN_ACTION_GOV_MANAGER_ADDRESS": "ag",
-    "TOKEN_ACTION_MAIN_MANAGER_ADDRESS": "am",
+    "GROUP_ACTION_MAIN_MANAGER_ADDRESS": "am",
+    "GROUP_ACTION_GOV_MANAGER_ADDRESS": "ag",
 }
+ACTION_MANAGER_FIELDS = (
+    "GROUP_ACTION_MAIN_MANAGER_ADDRESS",
+    "GROUP_ACTION_GOV_MANAGER_ADDRESS",
+)
+
+
+def proposal_not_found_payload(token_address, proposal_id=0):
+    return "0x8e1a32af" + f"{int(token_address, 16):064x}" + f"{proposal_id:064x}"
+
+
+class MockRpcServer(ThreadingHTTPServer):
+    daemon_threads = True
+
+    def __init__(self, server_address, handler_class):
+        super().__init__(server_address, handler_class)
+        self.response_body = {}
+        self.response_status = 200
+        self.response_location = None
+        self.requests = []
+
+
+class MockRpcHandler(BaseHTTPRequestHandler):
+    def do_POST(self):
+        length = int(self.headers.get("Content-Length", "0"))
+        raw_request = self.rfile.read(length)
+        try:
+            rpc_request = json.loads(raw_request)
+        except json.JSONDecodeError:
+            rpc_request = None
+
+        self.server.requests.append({"request": rpc_request})
+        body = json.dumps(self.server.response_body).encode()
+        status = self.server.response_status
+
+        self.send_response(status)
+        if self.server.response_location is not None:
+            self.send_header("Location", self.server.response_location)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, format, *args):
+        pass
 
 
 def check_ok_call_values(data):
@@ -89,6 +184,7 @@ def check_ok_call_values(data):
             GROUP_CHAT_PARAMS["GROUP_CHAT_MIN_SUPPORT_TO_OPPOSE_MULTIPLIER"],
         "BAN_THRESHOLD_RATIO()(uint256)": GROUP_CHAT_PARAMS["GROUP_CHAT_BAN_THRESHOLD_RATIO"],
         "PRECISION()(uint256)": "1000000000000000000",
+        "isGroupMember(uint256,uint256)(bool)": "false",
         "currentRound()(uint256)": "1",
         "currentPhase()(uint256)": "1",
     }
@@ -103,12 +199,40 @@ def fake_tool(tool, args):
     elif tool == "cast":
         if args[0] == "chain-id":
             print(os.environ.get("RPC_CHAIN", data["chain_id"]))
+        elif args[0] == "calldata":
+            if args[1] not in (
+                "ProposalNotFound(address,uint256)",
+                "proposalExecutor(address,uint256)",
+            ):
+                raise AssertionError(args)
+            if args[1] == "ProposalNotFound(address,uint256)":
+                print(proposal_not_found_payload(args[2], int(args[3])))
+            else:
+                print("0xa8f63061" + f"{int(args[2], 16):064x}" + f"{int(args[3]):064x}")
         elif args[0] == "abi-encode":
             print("0x00")
         elif args[0] == "code":
             print("0x01")
         elif args[0] == "call":
             signature = args[2]
+            if signature == "VOTE_ADDRESS()(address)" and args[1] == os.environ.get("BAD_MANAGER_VOTE"):
+                print("0x" + "00" * 20)
+                return 0
+            if signature == "SUBMIT_ADDRESS()(address)" and args[1] == os.environ.get("BAD_MANAGER_SUBMIT"):
+                print("0x" + "00" * 20)
+                return 0
+            if (
+                signature == "GROUP_ACTION_EXECUTOR_ADDRESS()(address)"
+                and args[1] == os.environ.get("BAD_ACTION_EXECUTOR")
+            ):
+                print("0x" + "00" * 20)
+                return 0
+            if (
+                signature == "RECENT_ROUNDS()(uint256)"
+                and args[1] == os.environ.get("BAD_RECENT_ROUNDS")
+            ):
+                print("0")
+                return 0
             call_values = {
                 "LOVE20_TOKEN_ADDRESS()(address)": data["core"]["LOVE20_TOKEN_ADDRESS"],
                 "ORIGIN_PHASE_BLOCKS()(uint256)": "100",
@@ -123,10 +247,34 @@ def fake_tool(tool, args):
                 "MAX_CONTENT_LENGTH()(uint256)": "4096",
                 "MAX_MENTIONED_SENDER_IDS()(uint256)": "32",
             }
+            if signature == "isGroupMember(uint256,uint256)(bool)":
+                if os.environ.get("BAD_GROUP_ACTION_METHOD"):
+                    return 1
+                if os.environ.get("BAD_GROUP_ACTION_EMPTY"):
+                    print("true")
+                    return 0
             if os.environ.get("MOCK_CHECK_OK"):
                 call_values.update(check_ok_call_values(data))
             if signature == "TYPE_CODE()(string)":
-                print('"' + data["type_codes"][args[1]] + '"')
+                if args[1] == os.environ.get("BAD_MANAGER_TYPE_CODE"):
+                    print('"xx"')
+                else:
+                    type_code = data["type_codes"][args[1]]
+                    presentation_modes = os.environ.get("MOCK_TYPE_CODE_MODES")
+                    if presentation_modes:
+                        presentation = json.loads(presentation_modes).get(args[1])
+                    else:
+                        presentation = os.environ.get("MOCK_TYPE_CODE_MODE")
+                    if presentation == "wrong-case":
+                        print('"' + type_code.upper() + '"')
+                    elif presentation == "missing-closing-quote":
+                        print('"' + type_code)
+                    elif presentation == "embedded-quote":
+                        print('"' + type_code[0] + '"' + type_code[1:] + '"')
+                    elif presentation == "extra-quotes":
+                        print('""' + type_code + '""')
+                    else:
+                        print('"' + type_code + '"')
             elif signature in call_values:
                 print(call_values[signature])
             elif '"forge", "script"' in Path(os.environ["MOCK_LOG"]).read_text():
@@ -300,6 +448,141 @@ def verifier_skip_never_production() -> None:
     assert not skipped & {"56", "97"}, (profile, sorted(skipped))
 
 
+def _parse_params_file(path: Path) -> dict[str, str]:
+    values = {}
+    for line in path.read_text().splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        key, value = line.split("=", 1)
+        assert key not in values, (path, key)
+        values[key] = value
+    return values
+
+
+def anvil_address_generator_fixture() -> None:
+    """Exercise the new generator contract with a self-contained simulated export."""
+    repo = Path(__file__).resolve().parents[1]
+    profile = repo / "script/network/anvil31337_dev"
+    actual_files = {path.name for path in profile.glob("addresses.*.params")}
+    assert actual_files == set(ANVIL_ADDRESS_FILES), (actual_files, ANVIL_ADDRESS_FILES)
+
+    action = {**ANVIL_ACTION_EXECUTOR_ADDRESSES, **ANVIL_ACTION_LIBRARY_ADDRESSES}
+    assert set(ANVIL_ACTION_EXECUTOR_ADDRESSES) == {
+        "LP_EXECUTOR_ADDRESS",
+        "GROUP_ACTION_EXECUTOR_ADDRESS",
+        "GROUP_SERVICE_EXECUTOR_ADDRESS",
+    }
+    assert set(ANVIL_ACTION_LIBRARY_ADDRESSES) == {
+        "GROUP_ACTION_JOIN_LIBRARY_ADDRESS",
+        "GROUP_ACTION_MANAGER_LIBRARY_ADDRESS",
+        "GROUP_ACTION_REWARDS_LIBRARY_ADDRESS",
+        "GROUP_ACTION_VERIFY_LIBRARY_ADDRESS",
+        "GROUP_SERVICE_MEMBER_REWARDS_LIBRARY_ADDRESS",
+        "GROUP_SERVICE_RECIPIENTS_LIBRARY_ADDRESS",
+    }
+    assert set(ANVIL_GROUP_CHAT_ADDRESSES) == set(ADDRESS_FIELDS)
+    assert (
+        ANVIL_GROUP_CHAT_ADDRESSES["GROUP_ACTION_MAIN_MANAGER_ADDRESS"]
+        != ANVIL_GROUP_CHAT_ADDRESSES["GROUP_ACTION_GOV_MANAGER_ADDRESS"]
+    )
+
+    addresses = {**ANVIL_CORE_ADDRESSES, **action, **ANVIL_GROUP_CHAT_ADDRESSES}
+    assert len(set(addresses.values())) == len(addresses)
+    deployment = {
+        "network": "anvil31337_dev",
+        "chainId": 31337,
+        "addresses": addresses,
+    }
+    generator = repo / "script/network/sync-anvil-addresses.py"
+
+    with tempfile.TemporaryDirectory(prefix="group-chat-address-generator-test-") as directory:
+        root = Path(directory)
+
+        def render(deployment_path: Path, output_dir: Path, *, check=False):
+            command = [
+                sys.executable,
+                str(generator),
+                "--deployment",
+                str(deployment_path),
+                "--output-dir",
+                str(output_dir),
+            ]
+            if check:
+                command.append("--check")
+            return subprocess.run(command, text=True, capture_output=True)
+
+        deployment_path = root / "anvil31337_dev.json"
+        output_dir = root / "generated"
+        deployment_path.write_text(json.dumps(deployment))
+
+        result = render(deployment_path, output_dir)
+        assert result.returncode == 0, (result.stdout, result.stderr)
+        first_render = {
+            filename: (output_dir / filename).read_bytes()
+            for filename in ANVIL_ADDRESS_FILES
+        }
+        assert set(first_render) == set(ANVIL_ADDRESS_FILES)
+
+        result = render(deployment_path, output_dir)
+        assert result.returncode == 0, (result.stdout, result.stderr)
+        second_render = {
+            filename: (output_dir / filename).read_bytes()
+            for filename in ANVIL_ADDRESS_FILES
+        }
+        assert second_render == first_render
+
+        generated_core = _parse_params_file(output_dir / "addresses.core.params")
+        generated_action = _parse_params_file(output_dir / "addresses.action.params")
+        generated_group_chat = _parse_params_file(output_dir / "addresses.group-chat.params")
+        assert generated_core == ANVIL_CORE_ADDRESSES, generated_core
+        assert list(generated_core) == list(ANVIL_CORE_ADDRESSES)
+        assert generated_action == action, generated_action
+        assert list(generated_action) == list(action)
+        assert generated_group_chat == ANVIL_GROUP_CHAT_ADDRESSES, generated_group_chat
+        assert list(generated_group_chat) == list(ANVIL_GROUP_CHAT_ADDRESSES)
+        assert "ACTION_TARGET_ADDRESS" not in generated_action
+        assert "GROUP_ACTION_CHAT_MANAGER_ADDRESS" not in generated_group_chat
+
+        result = render(deployment_path, output_dir, check=True)
+        assert result.returncode == 0, (result.stdout, result.stderr)
+
+        missing_key = dict(addresses)
+        missing_key.pop("GROUP_ACTION_MAIN_MANAGER_ADDRESS")
+        bad_inputs = [
+            (
+                "wrong-network",
+                {**deployment, "network": "wrong-network"},
+                "is not the anvil31337_dev chain 31337 deployment",
+            ),
+            (
+                "missing-addresses",
+                {"network": "anvil31337_dev", "chainId": 31337},
+                "has no addresses object",
+            ),
+            (
+                "missing-required-address",
+                {**deployment, "addresses": missing_key},
+                "is missing addresses: GROUP_ACTION_MAIN_MANAGER_ADDRESS",
+            ),
+        ]
+        for index, (name, payload, expected_error) in enumerate(bad_inputs):
+            bad_input = root / f"{name}.json"
+            bad_output = root / f"{name}-output"
+            bad_input.write_text(json.dumps(payload))
+            result = render(bad_input, bad_output)
+            assert result.returncode != 0, (index, name, result.stdout, result.stderr)
+            assert expected_error in result.stderr, (name, result.stdout, result.stderr)
+            assert not bad_output.exists(), (name, bad_output)
+
+        stale_file = output_dir / "addresses.group-chat.params"
+        stale_file.write_text(stale_file.read_text() + "# stale\n")
+        result = render(deployment_path, output_dir, check=True)
+        assert result.returncode != 0, (result.stdout, result.stderr)
+        assert "address files are stale:" in result.stdout, result.stdout
+        assert str(stale_file) in result.stdout, result.stdout
+
+
 def main():
     params_shared_copy()
     params_loader_cases()
@@ -307,6 +590,10 @@ def main():
     params_required_consistency()
     verifier_skip_never_production()
     group_chat = Path(__file__).resolve().parents[1]
+    rpc_server = MockRpcServer(("127.0.0.1", 0), MockRpcHandler)
+    rpc_thread = threading.Thread(target=rpc_server.serve_forever, daemon=True)
+    rpc_thread.start()
+    rpc_url = f"http://127.0.0.1:{rpc_server.server_port}"
     with tempfile.TemporaryDirectory(prefix="group-chat-deploy-test-") as directory:
         root = Path(directory)
         deploy = root / "script/deploy"
@@ -331,7 +618,7 @@ def main():
                 "core": CORE_ADDRESSES,
                 "type_codes": {addresses[field]: code for field, code in MANAGER_TYPE_CODES.items()},
             }))
-        network.joinpath("network.params").write_text("CHAIN_ID=31337\nRPC_URL=http://invalid.local\n")
+        network.joinpath("network.params").write_text(f"CHAIN_ID=31337\nRPC_URL={rpc_url}\n")
         network.parent.joinpath("verifier.params").write_text(
             "ETHERSCAN_VERIFIER_URL=https://api.etherscan.io/v2/api\nVERIFY_SKIP_CHAIN_IDS=31337\n")
         network.joinpath("addresses.core.params").write_text(
@@ -357,8 +644,129 @@ def main():
         def run(script, success=True, args=("test",), **extra):
             nonlocal checks
             log_path.write_text("")
-            result = subprocess.run(["bash", str(deploy / script), *args], env={**base, **extra},
-                                    text=True, capture_output=True)
+            expected_revert = proposal_not_found_payload(CORE_ADDRESSES["LOVE20_TOKEN_ADDRESS"])
+            probe_mode = extra.get("BAD_SUBMIT_PROBE", "exact")
+            rpc_error = {
+                "code": 3,
+                "message": (
+                    "SERVER_DIAGNOSTIC_MUST_NOT_LEAK; "
+                    "execution reverted: custom error 0x8e1a32af: "
+                    + expected_revert[10:]
+                ),
+            }
+            rpc_server.response_status = 200
+            rpc_server.response_location = None
+            if probe_mode == "exact":
+                rpc_error["data"] = expected_revert
+                rpc_server.response_body = {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "error": rpc_error,
+                }
+            elif probe_mode == "wrong-data":
+                rpc_error["data"] = "0xdeadbeef"
+                rpc_server.response_body = {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "error": rpc_error,
+                }
+            elif probe_mode == "empty-data":
+                rpc_error["data"] = "0x"
+                rpc_server.response_body = {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "error": rpc_error,
+                }
+            elif probe_mode == "missing-data":
+                rpc_server.response_body = {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "error": rpc_error,
+                }
+            elif probe_mode == "message-only-data":
+                rpc_error["message"] += f", data: {expected_revert}"
+                rpc_server.response_body = {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "error": rpc_error,
+                }
+            elif probe_mode == "success":
+                rpc_server.response_body = {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "result": "0x" + "00" * 64,
+                }
+            elif probe_mode == "invalid-jsonrpc":
+                rpc_server.response_body = {
+                    "jsonrpc": "1.0",
+                    "id": 1,
+                    "error": {**rpc_error, "data": expected_revert},
+                }
+            elif probe_mode == "string-id":
+                rpc_server.response_body = {
+                    "jsonrpc": "2.0",
+                    "id": "1",
+                    "error": {**rpc_error, "data": expected_revert},
+                }
+            elif probe_mode == "mismatched-id":
+                rpc_server.response_body = {
+                    "jsonrpc": "2.0",
+                    "id": 2,
+                    "error": {**rpc_error, "data": expected_revert},
+                }
+            elif probe_mode == "result-and-error":
+                rpc_server.response_body = {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "result": "0x" + "00" * 64,
+                    "error": {**rpc_error, "data": expected_revert},
+                }
+            elif probe_mode == "noninteger-code":
+                rpc_server.response_body = {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "error": {
+                        **rpc_error,
+                        "code": "3",
+                        "data": expected_revert,
+                    },
+                }
+            elif probe_mode == "boolean-code":
+                rpc_server.response_body = {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "error": {
+                        **rpc_error,
+                        "code": True,
+                        "data": expected_revert,
+                    },
+                }
+            elif probe_mode == "redirect":
+                rpc_server.response_status = 302
+                rpc_server.response_location = "/redirect-target"
+                rpc_server.response_body = {}
+            elif probe_mode == "http-bad-status":
+                rpc_server.response_status = 400
+                rpc_server.response_body = {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "error": {**rpc_error, "data": expected_revert},
+                }
+            else:
+                raise AssertionError(probe_mode)
+            rpc_server.requests.clear()
+            try:
+                result = subprocess.run(
+                    ["bash", str(deploy / script), *args],
+                    env={**base, **extra},
+                    text=True,
+                    capture_output=True,
+                    timeout=30,
+                )
+            except subprocess.TimeoutExpired as error:
+                raise AssertionError(
+                    f"{script} exceeded 30 seconds ({extra or 'default environment'})"
+                ) from error
             assert (result.returncode == 0) == success, (script, extra, result.stdout, result.stderr)
             output = result.stdout + result.stderr
             assert SECRET_PASSWORD not in output
@@ -510,7 +918,7 @@ def main():
             assert "Broadcast artifact:" in output, output
             assert "The previously saved addresses were restored." in output, output
             for field, code in MANAGER_TYPE_CODES.items():
-                assert f"{field.removesuffix('_ADDRESS')}: TYPE_CODE '{code}' fits MAX_NAME_LENGTH" in output, output
+                assert f"{field}: TYPE_CODE '{code}' fits MAX_NAME_LENGTH" in output, output
             assert saved.read_text() == "# previous deployment\n"
             assert not list(tmp_dir.iterdir()), list(tmp_dir.iterdir())
 
@@ -528,15 +936,211 @@ def main():
             # 13 个用例只能证明"失败会回滚"，不能证明"校验通过"这条安全网本身能通。
             write_account()
             saved.write_text("# previous deployment\n")
-            result, _ = run("one_click_deploy.sh", True, MOCK_CHECK_OK="1")
+            result, log = run("one_click_deploy.sh", True, MOCK_CHECK_OK="1")
             output = result.stdout + result.stderr
             assert "✓ All parameter checks passed" in output, output
             assert "✓ Deployment completed" in output, output
-            addresses = saved.read_text()
-            assert "# previous deployment" not in addresses, addresses
+            for field in MANAGER_TYPE_CODES:
+                assert any(
+                    call[:4] == ["cast", "call", addresses[field], "VOTE_ADDRESS()(address)"]
+                    for call in log
+                ), log
+            for field in ACTION_MANAGER_FIELDS:
+                assert any(
+                    call[:4] == [
+                        "cast",
+                        "call",
+                        addresses[field],
+                        "SUBMIT_ADDRESS()(address)",
+                    ]
+                    for call in log
+                ), log
+            saved_text = saved.read_text()
+            assert "# previous deployment" not in saved_text, saved_text
             for field in ADDRESS_FIELDS:
-                assert f"{field}=" in addresses, (field, addresses)
+                assert f"{field}=" in saved_text, (field, saved_text)
             assert not list(tmp_dir.iterdir()), list(tmp_dir.iterdir())
+
+        def assert_manager_vote_binding_failure():
+            for field in MANAGER_TYPE_CODES:
+                result, _ = run(
+                    "21_check.sh",
+                    False,
+                    MOCK_CHECK_OK="1",
+                    BAD_MANAGER_VOTE=addresses[field],
+                )
+                output = result.stdout + result.stderr
+                assert f"{field}: VOTE_ADDRESS" in output, (field, output)
+
+        def assert_exact_type_code_presentation():
+            presentation_modes = {
+                "TOKEN_MAIN_MANAGER_ADDRESS": "wrong-case",
+                "TOKEN_GOV_MANAGER_ADDRESS": "missing-closing-quote",
+                "GROUP_ACTION_MAIN_MANAGER_ADDRESS": "embedded-quote",
+                "GROUP_ACTION_GOV_MANAGER_ADDRESS": "extra-quotes",
+            }
+            result, _ = run(
+                "21_check.sh",
+                False,
+                MOCK_CHECK_OK="1",
+                MOCK_TYPE_CODE_MODES=json.dumps({
+                    addresses[field]: presentation
+                    for field, presentation in presentation_modes.items()
+                }),
+            )
+            output = result.stdout + result.stderr
+            for field, presentation in presentation_modes.items():
+                code = MANAGER_TYPE_CODES[field]
+                if presentation == "wrong-case":
+                    actual = f'"{code.upper()}"'
+                elif presentation == "missing-closing-quote":
+                    actual = f'"{code}'
+                elif presentation == "embedded-quote":
+                    actual = f'"{code[0]}"{code[1:]}"'
+                else:
+                    actual = f'""{code}""'
+                assert f"{field}: TYPE_CODE" in output, (presentation, field, output)
+                assert f'Expected: "{code}"' in output, (presentation, field, output)
+                assert f"Actual:   {actual}" in output, (presentation, field, output)
+                assert "TYPE_CODE unavailable or malformed" in output, (presentation, output)
+
+        def assert_group_action_binding_failures():
+            for field in ACTION_MANAGER_FIELDS:
+                result, _ = run(
+                    "21_check.sh",
+                    False,
+                    MOCK_CHECK_OK="1",
+                    BAD_MANAGER_SUBMIT=addresses[field],
+                )
+                output = result.stdout + result.stderr
+                assert f"{field}: SUBMIT_ADDRESS" in output, (field, output)
+
+                result, _ = run(
+                    "21_check.sh",
+                    False,
+                    MOCK_CHECK_OK="1",
+                    BAD_ACTION_EXECUTOR=addresses[field],
+                )
+                output = result.stdout + result.stderr
+                assert f"{field}: GROUP_ACTION_EXECUTOR_ADDRESS" in output, (field, output)
+
+                result, _ = run(
+                    "21_check.sh",
+                    False,
+                    MOCK_CHECK_OK="1",
+                    BAD_RECENT_ROUNDS=addresses[field],
+                )
+                output = result.stdout + result.stderr
+                assert f"{field}: RECENT_ROUNDS" in output, (field, output)
+
+                result, _ = run(
+                    "21_check.sh",
+                    False,
+                    MOCK_CHECK_OK="1",
+                    BAD_MANAGER_TYPE_CODE=addresses[field],
+                )
+                output = result.stdout + result.stderr
+                assert f"{field}: TYPE_CODE" in output, (field, output)
+
+            result, _ = run(
+                "21_check.sh",
+                False,
+                MOCK_CHECK_OK="1",
+                BAD_GROUP_ACTION_EMPTY="1",
+            )
+            output = result.stdout + result.stderr
+            assert "GroupActionExecutor: isGroupMember(0,0) == false" in output, output
+            result, _ = run(
+                "21_check.sh",
+                False,
+                MOCK_CHECK_OK="1",
+                BAD_GROUP_ACTION_METHOD="1",
+            )
+            output = result.stdout + result.stderr
+            assert "GroupActionExecutor: isGroupMember(0,0) == false" in output, output
+            assert "Actual:" in output, output
+
+        def assert_submit_proposal_executor_probe():
+            expected_revert = proposal_not_found_payload(CORE_ADDRESSES["LOVE20_TOKEN_ADDRESS"])
+            assert len(bytes.fromhex(expected_revert[2:])) == 68, expected_revert
+            result, log = run("21_check.sh", True, MOCK_CHECK_OK="1")
+            output = result.stdout + result.stderr
+            assert "Core Submit: proposalExecutor compatibility" in output, output
+            assert len(rpc_server.requests) == 1, rpc_server.requests
+            rpc_request = rpc_server.requests[0]["request"]
+            assert rpc_request == {
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "eth_call",
+                "params": [{
+                    "to": CORE_ADDRESSES["SUBMIT_ADDRESS"],
+                    "data": (
+                        "0xa8f63061"
+                        + f"{int(CORE_ADDRESSES['LOVE20_TOKEN_ADDRESS'], 16):064x}"
+                        + f"{0:064x}"
+                    ),
+                }, "latest"],
+            }, rpc_request
+            probe_index = next(
+                index
+                for index, call in enumerate(log)
+                if call[:3] == [
+                    "cast",
+                    "calldata",
+                    "proposalExecutor(address,uint256)",
+                ]
+            )
+            phase_index = next(
+                index
+                for index, call in enumerate(log)
+                if call[:4] == [
+                    "cast",
+                    "call",
+                    CORE_ADDRESSES["PHASE_ADDRESS"],
+                    "ORIGIN_PHASE_BLOCKS()(uint256)",
+                ]
+            )
+            assert probe_index < phase_index, (probe_index, phase_index)
+            assert any(
+                call[:3] == [
+                    "cast",
+                    "calldata",
+                    "ProposalNotFound(address,uint256)",
+                ]
+                for call in log
+            ), log
+
+            for probe_mode, expected_message, actual_marker in (
+                ("success", "call unexpectedly succeeded", None),
+                ("message-only-data", "proposalExecutor compatibility mismatch", "<missing>"),
+                ("missing-data", "proposalExecutor compatibility mismatch", "<missing>"),
+                ("empty-data", "proposalExecutor compatibility mismatch", "<data-mismatch>"),
+                ("wrong-data", "proposalExecutor compatibility mismatch", "<data-mismatch>"),
+                ("invalid-jsonrpc", "proposalExecutor compatibility mismatch", "<invalid-response>"),
+                ("string-id", "proposalExecutor compatibility mismatch", "<invalid-response>"),
+                ("mismatched-id", "proposalExecutor compatibility mismatch", "<invalid-response>"),
+                ("result-and-error", "proposalExecutor compatibility mismatch", "<invalid-response>"),
+                ("noninteger-code", "proposalExecutor compatibility mismatch", "<invalid-response>"),
+                ("boolean-code", "proposalExecutor compatibility mismatch", "<invalid-response>"),
+                ("redirect", "probe failed", "<http-error>"),
+                ("http-bad-status", "probe failed", "<http-error>"),
+            ):
+                print(f"  CHECK Submit probe: {probe_mode}", flush=True)
+                result, _ = run(
+                    "21_check.sh",
+                    False,
+                    MOCK_CHECK_OK="1",
+                    BAD_SUBMIT_PROBE=probe_mode,
+                )
+                output = result.stdout + result.stderr
+                assert expected_message in output, (probe_mode, output)
+                if probe_mode != "success":
+                    assert "Expected data: " + expected_revert in output, (probe_mode, output)
+                if actual_marker is not None:
+                    assert f"Actual data:   {actual_marker}" in output, (probe_mode, output)
+                assert "SERVER_DIAGNOSTIC_MUST_NOT_LEAK" not in output, (probe_mode, output)
+                assert rpc_url not in output, (probe_mode, output)
+                assert len(rpc_server.requests) == 1, (probe_mode, rpc_server.requests)
 
         def assert_plugin_keys_required():
             # 插件槽位缺键即失败：不能把「没配」当成「未挂载」，否则拼错键名会静默部署出无插件的群。
@@ -575,7 +1179,18 @@ def main():
                 "ETHERSCAN_VERIFIER_URL=https://api.etherscan.io/v2/api\nVERIFY_SKIP_CHAIN_IDS=\n")
             write_account("ETHERSCAN_API_KEY=test-key\n")
             _, log = run("31_verify.sh")
-            assert any(call[:2] == ["forge", "verify-contract"] for call in log), log
+            verify_calls = [call for call in log if call[:2] == ["forge", "verify-contract"]]
+            assert len(verify_calls) == len(ADDRESS_FIELDS), verify_calls
+            encoded = [call for call in log if call[:2] == ["cast", "abi-encode"]]
+            group_chat_encoding = next(
+                call for call in encoded
+                if call[2] == "constructor(address,address,address,address,address,address,uint256)"
+            )
+            assert group_chat_encoding[7:] == [
+                CORE_ADDRESSES["VOTE_ADDRESS"],
+                ACTION_ADDRESSES["GROUP_ACTION_EXECUTOR_ADDRESS"],
+                GROUP_CHAT_PARAMS["GROUP_CHAT_ACTION_RECENT_ROUNDS"],
+            ], group_chat_encoding
             write_account()
             result, log = run("31_verify.sh", False, ETHERSCAN_API_KEY="inherited-key")
             assert "ETHERSCAN_API_KEY" in result.stderr, result.stderr
@@ -602,6 +1217,10 @@ def main():
             ("13 插件槽位缺键即失败，不按未挂载兜底", assert_plugin_keys_required),
             ("14 一键入口：21 校验通过时保留新地址并完成", assert_one_click_success),
             ("15 验证凭据只读 .account，本地跳过不需要凭据", assert_private_verification_key),
+            ("16 21 校验每个 Manager 的实际 Vote 绑定", assert_manager_vote_binding_failure),
+            ("17 21 校验两套 GroupAction Manager 的专属绑定", assert_group_action_binding_failures),
+            ("18 21 按完整 typed revert 校验 Submit proposalExecutor ABI", assert_submit_proposal_executor_probe),
+            ("19 21 精确校验 TYPE_CODE 字符串 presentation", assert_exact_type_code_presentation),
         ]
         failed = 0
         for name, body in cases:
@@ -611,8 +1230,19 @@ def main():
             except AssertionError as error:
                 failed += 1
                 print("FAIL  " + name + "\n      " + str(error).replace("\n", " | ")[:900])
+        generator_failed = False
+        try:
+            anvil_address_generator_fixture()
+            print("PASS  self-contained Anvil address generator fixture")
+        except AssertionError as error:
+            generator_failed = True
+            print("FAIL  self-contained Anvil address generator fixture\n      "
+                  + str(error).replace("\n", " | ")[:900])
         print(f"# {len(cases) - failed}/{len(cases)} cases passed")
-        return 1 if failed else 0
+        rpc_server.shutdown()
+        rpc_server.server_close()
+        rpc_thread.join()
+        return 1 if failed or generator_failed else 0
 
 
 if __name__ == "__main__":

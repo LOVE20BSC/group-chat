@@ -58,8 +58,8 @@ address_file="$NETWORK_DIR/addresses.group-chat.params"
 expected_keys="ADMIN_BAN_SOURCE_ADDRESS GOV_VOTED_BAN_SOURCE_ADDRESS GROUP_ADMIN_ADDRESS \
 GROUP_CHAT_BAN_LIST_ADDRESS GROUP_CHAT_ADDRESS \
 GROUP_JOIN_SCOPE_SOURCE_ADDRESS GROUP_MEMBER_SCOPE_ADDRESS GROUP_MEMBER_ADDRESS \
-TOKEN_ACTION_GOV_MANAGER_ADDRESS TOKEN_ACTION_MAIN_MANAGER_ADDRESS TOKEN_GOV_MANAGER_ADDRESS \
-TOKEN_MAIN_MANAGER_ADDRESS"
+GROUP_ACTION_GOV_MANAGER_ADDRESS GROUP_ACTION_MAIN_MANAGER_ADDRESS \
+TOKEN_GOV_MANAGER_ADDRESS TOKEN_MAIN_MANAGER_ADDRESS"
 actual_keys=$(grep -oE '^[A-Z0-9_]+=' "$address_file" | sed 's/=$//' | sort | tr '\n' ' ' || true)
 if [ "$actual_keys" != "$(printf '%s\n' $expected_keys | sort | tr '\n' ' ')" ]; then
     echo "Error: $address_file key set mismatch"
@@ -85,7 +85,9 @@ failed_checks=0
 MANAGER_NAME_RESERVED_BYTES=5
 
 cast_call() {
-    cast call "$1" "$2" --rpc-url "$RPC_URL"
+    local address="$1" signature="$2"
+    shift 2
+    cast call "$address" "$signature" "$@" --rpc-url "$RPC_URL"
 }
 
 # cast annotates uint return values with scientific notation (like [1e18]); strip it before
@@ -110,6 +112,20 @@ check_equal() {
     fi
 }
 
+check_exact() {
+    local description="$1" expected="$2" actual="$3"
+
+    if [ "$expected" = "$actual" ]; then
+        echo -e "${GREEN}✓${NC} $description"
+        return 0
+    else
+        echo -e "${RED}✗${NC} $description"
+        printf '  Expected: %s\n' "$expected"
+        printf '  Actual:   %s\n' "$actual"
+        return 1
+    fi
+}
+
 check_contract_code() {
     local description="$1" address="$2" code
     code=$(cast code "$address" --rpc-url "$RPC_URL" 2>/dev/null || echo "")
@@ -122,6 +138,182 @@ check_contract_code() {
     fi
 }
 
+read_rpc_revert_data() {
+    python3 -c '
+import base64
+import json
+import os
+import re
+import sys
+from urllib import error, parse, request
+
+SUPPORTED_HTTP_STATUS = 200
+
+
+class NoRedirect(request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def fail(marker, status):
+    print(marker)
+    raise SystemExit(status)
+
+
+try:
+    rpc_url = os.environ["RPC_PROBE_URL"]
+    request_body = os.environ["RPC_PROBE_BODY"].encode()
+    expected_data = os.environ["RPC_PROBE_EXPECTED"].lower()
+    if re.fullmatch(r"0x[0-9a-f]{136}", expected_data) is None:
+        raise ValueError
+    request_document = json.loads(request_body)
+    if not isinstance(request_document, dict):
+        raise ValueError
+    request_id = request_document.get("id")
+    if (
+        request_document.get("jsonrpc") != "2.0"
+        or request_document.get("method") != "eth_call"
+        or type(request_id) is not int
+    ):
+        raise ValueError
+except (KeyError, ValueError):
+    fail("<rpc-error>", 3)
+
+headers = {
+    "Content-Type": "application/json",
+    "User-Agent": "group-chat-21-check/1.0",
+}
+try:
+    parsed_url = parse.urlsplit(rpc_url)
+    request_url = rpc_url
+    if parsed_url.username is not None:
+        username = parse.unquote(parsed_url.username)
+        password = parse.unquote(parsed_url.password or "")
+        credentials = base64.b64encode(f"{username}:{password}".encode()).decode()
+        headers["Authorization"] = f"Basic {credentials}"
+
+        hostname = parsed_url.hostname
+        if hostname is None:
+            raise ValueError
+        if ":" in hostname:
+            hostname = f"[{hostname}]"
+        netloc = hostname
+        if parsed_url.port is not None:
+            netloc += f":{parsed_url.port}"
+        request_url = parse.urlunsplit(
+            (parsed_url.scheme, netloc, parsed_url.path, parsed_url.query, "")
+        )
+
+    rpc_request = request.Request(
+        request_url,
+        data=request_body,
+        headers=headers,
+        method="POST",
+    )
+    opener = request.build_opener(NoRedirect)
+    with opener.open(rpc_request, timeout=15) as response:
+        if response.status == SUPPORTED_HTTP_STATUS:
+            raw_body = response.read()
+        else:
+            raw_body = None
+except error.HTTPError:
+    fail("<http-error>", 3)
+except Exception:
+    fail("<rpc-error>", 3)
+
+if raw_body is None:
+    fail("<http-error>", 3)
+
+try:
+    document = json.loads(raw_body)
+except (json.JSONDecodeError, UnicodeDecodeError):
+    fail("<invalid-response>", 3)
+
+if (
+    not isinstance(document, dict)
+    or document.get("jsonrpc") != "2.0"
+    or type(document.get("id")) is not int
+    or document["id"] != request_id
+):
+    fail("<invalid-response>", 5)
+
+has_result = "result" in document
+has_error = "error" in document
+if has_result == has_error:
+    fail("<invalid-response>", 5)
+
+if has_result:
+    fail("<success>", 4)
+
+rpc_error = document["error"]
+if not isinstance(rpc_error, dict) or type(rpc_error.get("code")) is not int:
+    fail("<invalid-response>", 5)
+if "data" not in rpc_error:
+    fail("<missing>", 5)
+
+actual_data = rpc_error["data"]
+if not isinstance(actual_data, str) or re.fullmatch(r"0x[0-9A-Fa-f]*", actual_data) is None:
+    fail("<invalid-data>", 5)
+
+if len(actual_data) != 138 or actual_data.lower() != expected_data:
+    fail("<data-mismatch>", 2)
+
+raise SystemExit(0)
+'
+}
+
+check_submit_proposal_executor_compatibility() {
+    local expected_revert probe_calldata probe_call request output status
+    expected_revert=$(cast calldata "ProposalNotFound(address,uint256)" "$LOVE20_TOKEN_ADDRESS" 0) || {
+        echo -e "${RED}✗${NC} Core Submit: proposalExecutor compatibility probe could not encode the expected revert"
+        return 1
+    }
+    probe_calldata=$(cast calldata "proposalExecutor(address,uint256)" "$LOVE20_TOKEN_ADDRESS" 0) || {
+        echo -e "${RED}✗${NC} Core Submit: proposalExecutor compatibility probe could not encode the call"
+        return 1
+    }
+    probe_call=$(printf '{"to":"%s","data":"%s"}' "$SUBMIT_ADDRESS" "$probe_calldata")
+    request=$(printf \
+        '{"jsonrpc":"2.0","id":1,"method":"eth_call","params":[%s,"latest"]}' \
+        "$probe_call")
+
+    if output=$(
+        RPC_PROBE_URL="$RPC_URL" \
+        RPC_PROBE_BODY="$request" \
+        RPC_PROBE_EXPECTED="$expected_revert" \
+        read_rpc_revert_data
+    ); then
+        status=0
+    else
+        status=$?
+    fi
+
+    case "$status" in
+        0)
+            echo -e "${GREEN}✓${NC} Core Submit: proposalExecutor compatibility"
+            return 0
+            ;;
+        4)
+            echo -e "${RED}✗${NC} Core Submit: proposalExecutor compatibility (call unexpectedly succeeded)"
+            return 1
+            ;;
+        3)
+            echo -e "${RED}✗${NC} Core Submit: proposalExecutor compatibility probe failed"
+            echo "  Expected data: $expected_revert"
+            echo "  Actual data:   ${output:-<rpc-error>}"
+            echo "  Probe status: $status"
+            return 1
+            ;;
+        *)
+            echo -e "${RED}✗${NC} Core Submit: proposalExecutor compatibility mismatch"
+            echo "  Expected data: $expected_revert"
+            echo "  Actual data:   ${output:-<missing>}"
+            echo "  Probe status: $status"
+            return 1
+            ;;
+    esac
+}
+
 echo ""
 echo -e "${CYAN}╔════════════════════════════════════════╗${NC}"
 echo -e "${CYAN}║     Verifying GroupChat Deployment     ║${NC}"
@@ -132,10 +324,13 @@ echo "Verifying deployed contract code..."
 for field in GROUP_ADMIN_ADDRESS GROUP_CHAT_ADDRESS \
     GROUP_CHAT_BAN_LIST_ADDRESS ADMIN_BAN_SOURCE_ADDRESS GOV_VOTED_BAN_SOURCE_ADDRESS \
     GROUP_MEMBER_ADDRESS GROUP_MEMBER_SCOPE_ADDRESS GROUP_JOIN_SCOPE_SOURCE_ADDRESS \
-    TOKEN_MAIN_MANAGER_ADDRESS TOKEN_GOV_MANAGER_ADDRESS TOKEN_ACTION_GOV_MANAGER_ADDRESS \
-    TOKEN_ACTION_MAIN_MANAGER_ADDRESS; do
+    TOKEN_MAIN_MANAGER_ADDRESS TOKEN_GOV_MANAGER_ADDRESS \
+    GROUP_ACTION_MAIN_MANAGER_ADDRESS GROUP_ACTION_GOV_MANAGER_ADDRESS; do
     check_contract_code "$field" "${!field}" || ((failed_checks += 1))
 done
+echo ""
+
+check_submit_proposal_executor_compatibility || ((failed_checks += 1))
 echo ""
 
 echo "Verifying core / action dependency bindings..."
@@ -237,24 +432,27 @@ check_equal "GroupJoinScopeSource: GROUP_ACTION_EXECUTOR_ADDRESS" "$GROUP_ACTION
     "$(cast_call "$GROUP_JOIN_SCOPE_SOURCE_ADDRESS" "GROUP_ACTION_EXECUTOR_ADDRESS()(address)")" || ((failed_checks += 1))
 echo ""
 
-echo "Verifying ActionTarget bindings..."
-check_contract_code "ActionTarget" "$ACTION_TARGET_ADDRESS" || ((failed_checks += 1))
+echo "Verifying direct Core and GroupActionExecutor bindings..."
 check_contract_code "GroupActionExecutor" "$GROUP_ACTION_EXECUTOR_ADDRESS" || ((failed_checks += 1))
-# ActionTarget exposes four addresses (MEMBER_NFT_ADDRESS/PHASE_ADDRESS/SUBMIT_ADDRESS/
-# VOTE_ADDRESS): all four must match the core address file, and the Vote.STAKE_ADDRESS /
-# Stake.LAUNCH_ADDRESS derivation chain is checked as well.
-check_equal "ActionTarget: MEMBER_NFT_ADDRESS" "$MEMBER_NFT_ADDRESS" \
-    "$(cast_call "$ACTION_TARGET_ADDRESS" "MEMBER_NFT_ADDRESS()(address)")" || ((failed_checks += 1))
-check_equal "ActionTarget: PHASE_ADDRESS" "$PHASE_ADDRESS" \
-    "$(cast_call "$ACTION_TARGET_ADDRESS" "PHASE_ADDRESS()(address)")" || ((failed_checks += 1))
-action_target_submit_address=$(cast_call "$ACTION_TARGET_ADDRESS" "SUBMIT_ADDRESS()(address)")
-action_target_vote_address=$(cast_call "$ACTION_TARGET_ADDRESS" "VOTE_ADDRESS()(address)")
-check_contract_code "ActionTarget: SUBMIT_ADDRESS" "$action_target_submit_address" || ((failed_checks += 1))
-check_contract_code "ActionTarget: VOTE_ADDRESS" "$action_target_vote_address" || ((failed_checks += 1))
-check_equal "ActionTarget: SUBMIT_ADDRESS == core" "$SUBMIT_ADDRESS" \
-    "$action_target_submit_address" || ((failed_checks += 1))
-check_equal "ActionTarget: VOTE_ADDRESS == core" "$VOTE_ADDRESS" \
-    "$action_target_vote_address" || ((failed_checks += 1))
+check_equal "GroupActionExecutor: isGroupMember(0,0) == false" "false" \
+    "$(cast_call "$GROUP_ACTION_EXECUTOR_ADDRESS" "isGroupMember(uint256,uint256)(bool)" 0 0)" \
+    || ((failed_checks += 1))
+check_equal "GroupActionExecutor: MEMBER_NFT_ADDRESS" "$MEMBER_NFT_ADDRESS" \
+    "$(cast_call "$GROUP_ACTION_EXECUTOR_ADDRESS" "MEMBER_NFT_ADDRESS()(address)")" || ((failed_checks += 1))
+check_equal "GroupActionExecutor: PHASE_ADDRESS" "$PHASE_ADDRESS" \
+    "$(cast_call "$GROUP_ACTION_EXECUTOR_ADDRESS" "PHASE_ADDRESS()(address)")" || ((failed_checks += 1))
+check_equal "GroupActionExecutor: STAKE_ADDRESS" "$STAKE_ADDRESS" \
+    "$(cast_call "$GROUP_ACTION_EXECUTOR_ADDRESS" "STAKE_ADDRESS()(address)")" || ((failed_checks += 1))
+check_equal "GroupActionExecutor: VOTE_ADDRESS" "$VOTE_ADDRESS" \
+    "$(cast_call "$GROUP_ACTION_EXECUTOR_ADDRESS" "VOTE_ADDRESS()(address)")" || ((failed_checks += 1))
+check_equal "GroupActionExecutor: SUBMIT_ADDRESS" "$SUBMIT_ADDRESS" \
+    "$(cast_call "$GROUP_ACTION_EXECUTOR_ADDRESS" "SUBMIT_ADDRESS()(address)")" || ((failed_checks += 1))
+vote_submit_address=$(cast_call "$VOTE_ADDRESS" "SUBMIT_ADDRESS()(address)")
+check_contract_code "Vote: SUBMIT_ADDRESS" "$vote_submit_address" || ((failed_checks += 1))
+check_equal "Vote: SUBMIT_ADDRESS == core" "$SUBMIT_ADDRESS" \
+    "$vote_submit_address" || ((failed_checks += 1))
+check_equal "Vote: PHASE_ADDRESS" "$PHASE_ADDRESS" \
+    "$(cast_call "$VOTE_ADDRESS" "PHASE_ADDRESS()(address)")" || ((failed_checks += 1))
 vote_stake_address=$(cast_call "$VOTE_ADDRESS" "STAKE_ADDRESS()(address)")
 check_equal "Vote: STAKE_ADDRESS == core" "$STAKE_ADDRESS" "$vote_stake_address" || ((failed_checks += 1))
 stake_launch_address=$(cast_call "$STAKE_ADDRESS" "LAUNCH_ADDRESS()(address)")
@@ -263,8 +461,8 @@ check_equal "Stake: LAUNCH_ADDRESS == core" "$LAUNCH_ADDRESS" \
 stake_phase_address=$(cast_call "$STAKE_ADDRESS" "PHASE_ADDRESS()(address)")
 check_equal "Stake: PHASE_ADDRESS == core" "$PHASE_ADDRESS" \
     "$stake_phase_address" || ((failed_checks += 1))
-echo -e "  SUBMIT_ADDRESS: $action_target_submit_address"
-echo -e "  VOTE_ADDRESS:   $action_target_vote_address"
+echo -e "  SUBMIT_ADDRESS: $vote_submit_address"
+echo -e "  VOTE_ADDRESS:   $VOTE_ADDRESS"
 echo -e "  STAKE_ADDRESS:  $vote_stake_address"
 echo -e "  LAUNCH_ADDRESS: $stake_launch_address"
 echo ""
@@ -276,43 +474,71 @@ for plugin in GROUP_CHAT_BEFORE_POST_PLUGIN_ADDRESS GROUP_CHAT_AFTER_POST_PLUGIN
         check_contract_code "$plugin" "$plugin_address" || ((failed_checks += 1))
     fi
 done
-for manager in TOKEN_MAIN_MANAGER TOKEN_GOV_MANAGER TOKEN_ACTION_GOV_MANAGER TOKEN_ACTION_MAIN_MANAGER; do
+for manager in TOKEN_MAIN_MANAGER TOKEN_GOV_MANAGER \
+    GROUP_ACTION_MAIN_MANAGER GROUP_ACTION_GOV_MANAGER; do
     manager_address_field="${manager}_ADDRESS"
     manager_address="${!manager_address_field}"
-    check_equal "$manager: GROUP_CHAT_ADDRESS" "$GROUP_CHAT_ADDRESS" \
+    case "$manager" in
+        TOKEN_MAIN_MANAGER) expected_type_code="tm" ;;
+        TOKEN_GOV_MANAGER) expected_type_code="tg" ;;
+        GROUP_ACTION_MAIN_MANAGER) expected_type_code="am" ;;
+        GROUP_ACTION_GOV_MANAGER) expected_type_code="ag" ;;
+    esac
+    check_equal "$manager_address_field: GROUP_CHAT_ADDRESS" "$GROUP_CHAT_ADDRESS" \
         "$(cast_call "$manager_address" "GROUP_CHAT_ADDRESS()(address)")" || ((failed_checks += 1))
-    check_equal "$manager: GROUP_ADDRESS" "$MEMBER_NFT_ADDRESS" \
+    check_equal "$manager_address_field: GROUP_ADDRESS" "$MEMBER_NFT_ADDRESS" \
         "$(cast_call "$manager_address" "GROUP_ADDRESS()(address)")" || ((failed_checks += 1))
-    check_equal "$manager: BAN_SOURCE_ADDRESS" "$GOV_VOTED_BAN_SOURCE_ADDRESS" \
+    check_equal "$manager_address_field: BAN_SOURCE_ADDRESS" "$GOV_VOTED_BAN_SOURCE_ADDRESS" \
         "$(cast_call "$manager_address" "BAN_SOURCE_ADDRESS()(address)")" || ((failed_checks += 1))
-    check_equal "$manager: BEFORE_POST_PLUGIN_ADDRESS" "$GROUP_CHAT_BEFORE_POST_PLUGIN_ADDRESS" \
+    check_equal "$manager_address_field: BEFORE_POST_PLUGIN_ADDRESS" "$GROUP_CHAT_BEFORE_POST_PLUGIN_ADDRESS" \
         "$(cast_call "$manager_address" "BEFORE_POST_PLUGIN_ADDRESS()(address)")" || ((failed_checks += 1))
-    check_equal "$manager: AFTER_POST_PLUGIN_ADDRESS" "$GROUP_CHAT_AFTER_POST_PLUGIN_ADDRESS" \
+    check_equal "$manager_address_field: AFTER_POST_PLUGIN_ADDRESS" "$GROUP_CHAT_AFTER_POST_PLUGIN_ADDRESS" \
         "$(cast_call "$manager_address" "AFTER_POST_PLUGIN_ADDRESS()(address)")" || ((failed_checks += 1))
-    type_code=$(cast_call "$manager_address" "TYPE_CODE()(string)" 2>/dev/null | tr -d '"' || echo "")
-    type_code_length=$(printf '%s' "$type_code" | wc -c | tr -d ' ')
-    if [ -z "$type_code" ]; then
-        echo -e "${RED}✗${NC} $manager: TYPE_CODE unavailable"
+    check_equal "$manager_address_field: STAKE_ADDRESS" "$STAKE_ADDRESS" \
+        "$(cast_call "$manager_address" "STAKE_ADDRESS()(address)")" || ((failed_checks += 1))
+    check_equal "$manager_address_field: LAUNCH_ADDRESS" "$LAUNCH_ADDRESS" \
+        "$(cast_call "$manager_address" "LAUNCH_ADDRESS()(address)")" || ((failed_checks += 1))
+    check_equal "$manager_address_field: PHASE_ADDRESS" "$PHASE_ADDRESS" \
+        "$(cast_call "$manager_address" "PHASE_ADDRESS()(address)")" || ((failed_checks += 1))
+    check_equal "$manager_address_field: VOTE_ADDRESS" "$VOTE_ADDRESS" \
+        "$(cast_call "$manager_address" "VOTE_ADDRESS()(address)")" || ((failed_checks += 1))
+    type_code_output=$(cast_call "$manager_address" "TYPE_CODE()(string)" 2>/dev/null) || type_code_output=""
+    type_code=""
+    type_code_valid=1
+    if check_exact "$manager_address_field: TYPE_CODE" "\"$expected_type_code\"" "$type_code_output"; then
+        type_code="$expected_type_code"
+    else
+        type_code_valid=0
         ((failed_checks += 1))
+    fi
+    type_code_length=$(printf '%s' "$type_code" | wc -c | tr -d ' ')
+    if [ "$type_code_valid" -eq 0 ]; then
+        echo -e "${RED}✗${NC} $manager_address_field: TYPE_CODE unavailable or malformed"
     elif [[ ! "$member_max_name_length" =~ ^[0-9]+$ ]]; then
-        echo -e "${RED}✗${NC} $manager: MemberNFT MAX_NAME_LENGTH unavailable, name space unchecked"
+        echo -e "${RED}✗${NC} $manager_address_field: MemberNFT MAX_NAME_LENGTH unavailable, name space unchecked"
         ((failed_checks += 1))
     else
         required_name_length=$((type_code_length + MANAGER_NAME_RESERVED_BYTES))
         if [ "$member_max_name_length" -lt "$required_name_length" ]; then
-            echo -e "${RED}✗${NC} $manager: MAX_NAME_LENGTH >= TYPE_CODE.length + $MANAGER_NAME_RESERVED_BYTES (required: $required_name_length, actual: $member_max_name_length)"
+            echo -e "${RED}✗${NC} $manager_address_field: MAX_NAME_LENGTH >= TYPE_CODE.length + $MANAGER_NAME_RESERVED_BYTES (required: $required_name_length, actual: $member_max_name_length)"
             ((failed_checks += 1))
         else
-            echo -e "${GREEN}✓${NC} $manager: TYPE_CODE '$type_code' fits MAX_NAME_LENGTH ($member_max_name_length >= $required_name_length)"
+            echo -e "${GREEN}✓${NC} $manager_address_field: TYPE_CODE '$type_code' fits MAX_NAME_LENGTH ($member_max_name_length >= $required_name_length)"
         fi
     fi
     echo ""
 done
 
-check_equal "TokenActionGovManager: RECENT_ROUNDS" "$GROUP_CHAT_ACTION_RECENT_ROUNDS" \
-    "$(cast_call "$TOKEN_ACTION_GOV_MANAGER_ADDRESS" "RECENT_ROUNDS()(uint256)")" || ((failed_checks += 1))
-check_equal "TokenActionMainManager: RECENT_ROUNDS" "$GROUP_CHAT_ACTION_RECENT_ROUNDS" \
-    "$(cast_call "$TOKEN_ACTION_MAIN_MANAGER_ADDRESS" "RECENT_ROUNDS()(uint256)")" || ((failed_checks += 1))
+for manager in GROUP_ACTION_MAIN_MANAGER GROUP_ACTION_GOV_MANAGER; do
+    manager_address_field="${manager}_ADDRESS"
+    manager_address="${!manager_address_field}"
+    check_equal "$manager_address_field: RECENT_ROUNDS" "$GROUP_CHAT_ACTION_RECENT_ROUNDS" \
+        "$(cast_call "$manager_address" "RECENT_ROUNDS()(uint256)")" || ((failed_checks += 1))
+    check_equal "$manager_address_field: GROUP_ACTION_EXECUTOR_ADDRESS" "$GROUP_ACTION_EXECUTOR_ADDRESS" \
+        "$(cast_call "$manager_address" "GROUP_ACTION_EXECUTOR_ADDRESS()(address)")" || ((failed_checks += 1))
+    check_equal "$manager_address_field: SUBMIT_ADDRESS" "$SUBMIT_ADDRESS" \
+        "$(cast_call "$manager_address" "SUBMIT_ADDRESS()(address)")" || ((failed_checks += 1))
+done
 echo ""
 
 echo "Verifying the round source..."

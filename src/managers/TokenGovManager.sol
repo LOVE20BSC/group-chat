@@ -9,13 +9,13 @@ contract TokenGovManager is TokenScopeManagerBase {
         address banSourceAddress,
         address beforePostPluginAddress,
         address afterPostPluginAddress,
-        address actionTargetAddress
+        address voteAddress
     ) TokenScopeManagerBase(
         groupChatAddress,
         banSourceAddress,
         beforePostPluginAddress,
         afterPostPluginAddress,
-        actionTargetAddress
+        voteAddress
     ) {}
 
     function _typeCode() internal pure override returns (string memory) {

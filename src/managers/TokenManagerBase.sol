@@ -12,13 +12,13 @@ abstract contract TokenManagerBase is ManagerBase {
         address banSourceAddress,
         address beforePostPluginAddress,
         address afterPostPluginAddress,
-        address actionTargetAddress
+        address voteAddress
     ) ManagerBase(
         groupChatAddress,
         banSourceAddress,
         beforePostPluginAddress,
         afterPostPluginAddress,
-        actionTargetAddress
+        voteAddress
     ) {}
 
     function totalVoteWeight(uint256 groupId) external view returns (uint256) {

@@ -27,13 +27,13 @@ abstract contract TokenScopeManagerBase is TokenManagerBase, ITokenScopeManagerB
         address banSourceAddress,
         address beforePostPluginAddress,
         address afterPostPluginAddress,
-        address actionTargetAddress
+        address voteAddress
     ) TokenManagerBase(
         groupChatAddress,
         banSourceAddress,
         beforePostPluginAddress,
         afterPostPluginAddress,
-        actionTargetAddress
+        voteAddress
     ) {}
 
     function tokens(uint256 offset, uint256 limit, bool reverse)

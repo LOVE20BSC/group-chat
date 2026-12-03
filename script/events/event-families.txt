@@ -16,4 +16,4 @@ MessagePosted gc.message
 SenderMentioned gc.message
 AfterPostPluginFailed gc.plugin
 TokenGroupActivated gc.link
-TokenActionGroupActivated gc.link
+GroupActionChatActivated gc.link

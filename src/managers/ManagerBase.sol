@@ -3,7 +3,6 @@ pragma solidity =0.8.37;
 
 import {IGroupChat} from "../interfaces/IGroupChat.sol";
 import {IManagerBase} from "../interfaces/managers/IManagerBase.sol";
-import {IActionTarget} from "@action/interfaces/IActionTarget.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import {IERC721Receiver} from "@openzeppelin/contracts/token/ERC721/IERC721Receiver.sol";
@@ -24,13 +23,11 @@ abstract contract ManagerBase is IManagerBase {
     address public immutable STAKE_ADDRESS;
     address public immutable LAUNCH_ADDRESS;
     address public immutable PHASE_ADDRESS;
+    address public immutable VOTE_ADDRESS;
 
     bytes16 internal constant HEX_SYMBOLS = "0123456789abcdef";
     uint256 internal constant GROUP_NAME_RANDOM_HEX_LENGTH = 4;
     uint256 internal constant GROUP_NAME_SEPARATOR_BYTES = 1;
-
-    address internal immutable ACTION_TARGET_ADDRESS;
-    address internal immutable VOTE_ADDRESS;
 
     uint256 internal _mintNonce;
 
@@ -40,19 +37,17 @@ abstract contract ManagerBase is IManagerBase {
         address banSourceAddress,
         address beforePostPluginAddress,
         address afterPostPluginAddress,
-        address actionTargetAddress
+        address voteAddress
     ) {
         address memberNFT = IGroupChat(groupChatAddress).GROUP_ADDRESS();
-        address vote = IActionTarget(actionTargetAddress).VOTE_ADDRESS();
         GROUP_CHAT_ADDRESS = groupChatAddress;
         GROUP_ADDRESS = memberNFT;
         MAX_NAME_LENGTH = IMemberNFT(memberNFT).MAX_NAME_LENGTH();
         BAN_SOURCE_ADDRESS = banSourceAddress;
         BEFORE_POST_PLUGIN_ADDRESS = beforePostPluginAddress;
         AFTER_POST_PLUGIN_ADDRESS = afterPostPluginAddress;
-        ACTION_TARGET_ADDRESS = actionTargetAddress;
-        VOTE_ADDRESS = vote;
-        STAKE_ADDRESS = IVote(vote).STAKE_ADDRESS();
+        VOTE_ADDRESS = voteAddress;
+        STAKE_ADDRESS = IVote(voteAddress).STAKE_ADDRESS();
         LAUNCH_ADDRESS = IStake(STAKE_ADDRESS).LAUNCH_ADDRESS();
         PHASE_ADDRESS = IStake(STAKE_ADDRESS).PHASE_ADDRESS();
     }

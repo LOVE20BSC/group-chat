@@ -1,24 +1,27 @@
 // SPDX-License-Identifier: MIT
 pragma solidity =0.8.37;
 
-import {IActionTarget} from "@action/interfaces/IActionTarget.sol";
-import {TokenActionScopeManagerBase} from "./TokenActionScopeManagerBase.sol";
+import {IGroupActionExecutor} from "@action/interfaces/IGroupActionExecutor.sol";
+import {JoinInfo} from "@action/interfaces/IGroupActionJoin.sol";
+import {GroupActionChatManagerBase} from "./GroupActionChatManagerBase.sol";
 
-contract TokenActionMainManager is TokenActionScopeManagerBase {
+contract GroupActionMainManager is GroupActionChatManagerBase {
     constructor(
         address groupChatAddress,
         address banSourceAddress,
         address beforePostPluginAddress,
         address afterPostPluginAddress,
-        address actionTargetAddress,
+        address voteAddress,
+        address groupActionExecutorAddress,
         uint256 recentRounds
     )
-        TokenActionScopeManagerBase(
+        GroupActionChatManagerBase(
             groupChatAddress,
             banSourceAddress,
             beforePostPluginAddress,
             afterPostPluginAddress,
-            actionTargetAddress,
+            voteAddress,
+            groupActionExecutorAddress,
             recentRounds
         )
     {}
@@ -27,25 +30,26 @@ contract TokenActionMainManager is TokenActionScopeManagerBase {
         return "am";
     }
 
-    function activate(address tokenAddress, uint256 actionId) external returns (uint256 groupId) {
-        return _activateManagedAction(tokenAddress, actionId);
+    function _isActionSenderAllowed(
+        address tokenAddress,
+        uint256 actionId,
+        uint256 senderId
+    ) internal view override returns (bool) {
+        return _hasRecentActionVote(tokenAddress, actionId, senderId)
+            || _hasCurrentActionParticipation(tokenAddress, actionId, senderId);
     }
 
-    function isSenderAllowed(uint256 groupId, uint256 senderId) external view returns (bool) {
-        ManagedAction storage action = _managedActionByGroupId[groupId];
-        address tokenAddress = action.tokenAddress;
-        return tokenAddress != address(0)
-            && (
-                _hasRecentActionVote(tokenAddress, action.actionId, senderId)
-                    || _hasActionParticipation(tokenAddress, action.actionId, senderId)
-            );
-    }
-
-    function _hasActionParticipation(address tokenAddress, uint256 actionId, uint256 memberId)
-        internal
-        view
-        returns (bool)
-    {
-        return IActionTarget(ACTION_TARGET_ADDRESS).isJoined(tokenAddress, actionId, memberId);
+    function _hasCurrentActionParticipation(
+        address tokenAddress,
+        uint256 actionId,
+        uint256 memberId
+    ) internal view returns (bool) {
+        if (currentPhase() < 2) {
+            return false;
+        }
+        uint256 round = IGroupActionExecutor(GROUP_ACTION_EXECUTOR_ADDRESS).currentJoinRound();
+        JoinInfo memory info =
+            IGroupActionExecutor(GROUP_ACTION_EXECUTOR_ADDRESS).joinInfo(tokenAddress, round, actionId, memberId);
+        return info.groupId != 0 || info.ownAmount != 0 || info.providerAmount != 0;
     }
 }

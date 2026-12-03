@@ -12,8 +12,8 @@ contract MockManager is ManagerBase {
         address banSource,
         address beforePostPlugin,
         address afterPostPlugin,
-        address actionTarget
-    ) ManagerBase(groupChat, banSource, beforePostPlugin, afterPostPlugin, actionTarget) {}
+        address vote
+    ) ManagerBase(groupChat, banSource, beforePostPlugin, afterPostPlugin, vote) {}
 
     function _typeCode() internal pure override returns (string memory) {
         return "mk";

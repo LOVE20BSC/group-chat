@@ -2,10 +2,13 @@
 pragma solidity =0.8.37;
 
 import {IGroupChat, IGroupChatErrors} from "../src/interfaces/IGroupChat.sol";
+import {IGroupActionChatManager} from "../src/interfaces/managers/IGroupActionChatManager.sol";
 import {IGovVotedBanSourceErrors} from "../src/interfaces/sources/ban/IGovVotedBanSource.sol";
 import {IERC721Errors} from "@openzeppelin/contracts/interfaces/draft-IERC6093.sol";
+import {ExecutorMode} from "@core/interfaces/ISubmit.sol";
 
-import {TokenActionGovManager} from "../src/managers/GroupActionGovManager.sol";
+import {GroupActionGovManager} from "../src/managers/GroupActionGovManager.sol";
+import {GroupActionMainManager} from "../src/managers/GroupActionMainManager.sol";
 import {TokenGovManager} from "../src/managers/TokenGovManager.sol";
 import {GovVotedBanSource} from "../src/sources/ban/GovVotedBanSource.sol";
 import {MockLOVE20Protocols} from "./mocks/MockLOVE20Protocols.sol";
@@ -32,7 +35,8 @@ contract GovVotedBanSourceTest is GroupChatFixture {
     MockLOVE20Protocols internal protocol;
     GovVotedBanSource internal banSource;
     TokenGovManager internal tokenGovManager;
-    TokenActionGovManager internal actionGovManager;
+    GroupActionMainManager internal actionMainManager;
+    GroupActionGovManager internal actionGovManager;
     address internal token;
     address internal voter2Owner = address(0xB0B2);
     uint256 internal voter2Id;
@@ -51,8 +55,12 @@ contract GovVotedBanSourceTest is GroupChatFixture {
         banSource = new GovVotedBanSource(address(groupNft), MIN_SUPPORT_TO_OPPOSE_MULTIPLIER, BAN_THRESHOLD_RATIO);
         tokenGovManager =
             new TokenGovManager(address(chat), address(banSource), address(0), address(0), address(protocol));
-        actionGovManager =
-            new TokenActionGovManager(address(chat), address(banSource), address(0), address(0), address(protocol), 3);
+        actionMainManager = new GroupActionMainManager(
+            address(chat), address(banSource), address(0), address(0), address(protocol), address(protocol), 3
+        );
+        actionGovManager = new GroupActionGovManager(
+            address(chat), address(banSource), address(0), address(0), address(protocol), address(protocol), 3
+        );
         voter2Id = groupNft.mint(voter2Owner);
     }
 
@@ -454,18 +462,49 @@ contract GovVotedBanSourceTest is GroupChatFixture {
         banSource.voteByTargetSenderId(managerGroupId, otherGroupId, senderId, true);
     }
 
-    function testT134_actionGovManagerActsAsWeightSource() public {
+    function testT134_actionMainManagerUsesCurrentProposalVotesForBans() public {
+        _assertActionBanWeight(actionMainManager);
+    }
+
+    function testT134C_actionGovManagerUsesCurrentProposalVotesForBans() public {
+        _assertActionBanWeight(actionGovManager);
+    }
+
+    function _assertActionBanWeight(IGroupActionChatManager manager) internal {
         protocol.setActionsCount(token, 5);
-        uint256 managerGroupId = actionGovManager.activate(token, 1);
-        protocol.setActionVotes(token, 1, senderId, 1, 4);
-        protocol.setGovPower(token, senderId, 4);
+        protocol.setProposalExecutor(token, 1, address(protocol), ExecutorMode.Callback);
+        protocol.setJoinTokenAddress(token, 1, token);
+        vm.roll(originBlocks + phaseBlocks);
+        uint256 managerGroupId = manager.activate(token, 1);
+        protocol.setCurrentJoinRound(9);
+        protocol.setCurrentRound(2);
+        protocol.setActionVotes(token, 1, senderId, 1, 9);
+        protocol.setActionVotes(token, 2, senderId, 2, 50);
+        protocol.setGovPower(token, senderId, 9);
+        protocol.setGovPower(token, voter2Id, 1991);
+
+        assertTrue(_canPostAllowed(managerGroupId, senderId));
+        assertEq(manager.voteWeight(managerGroupId, senderId), 0);
+        assertEq(manager.totalVoteWeight(managerGroupId), 2000);
+
+        protocol.setActionVotes(token, 2, senderId, 1, 4);
+        assertEq(manager.voteWeight(managerGroupId, senderId), 4);
 
         vm.prank(senderOwner);
         banSource.voteByTargetSenderId(managerGroupId, otherGroupId, senderId, true);
 
         (bool banned, uint256 supportWeight,) = banSource.voteStatusBySenderId(managerGroupId, otherGroupId);
-        assertTrue(banned);
+        assertTrue(!banned);
         assertEq(supportWeight, 4);
+
+        protocol.setActionVotes(token, 2, senderId, 1, 101);
+        protocol.setActionVotes(token, 2, otherGroupId, 1, 1);
+        assertTrue(_canPostAllowed(managerGroupId, otherGroupId));
+        banSource.refreshVoteByTargetSenderId(managerGroupId, otherGroupId, senderId);
+        assertTrue(banSource.isBanned(managerGroupId, otherGroupId));
+        (bool allowed, IGroupChat.PostRejectionReason reason) = _canPost(managerGroupId, otherGroupId);
+        assertTrue(!allowed);
+        assertEq(reason, IGroupChat.PostRejectionReason.BanRejected);
     }
 
     function testT134B_thresholdRequiresMinimumSupport() public {

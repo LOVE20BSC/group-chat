@@ -3,15 +3,15 @@ pragma solidity =0.8.37;
 
 import {IManagerBase} from "./IManagerBase.sol";
 
-interface ITokenActionScopeManagerBaseErrors {
+interface IGroupActionChatManagerErrors {
     error ActionNotExist(
         address tokenAddress,
         uint256 actionId
     );
 }
 
-interface ITokenActionScopeManagerBaseEvents {
-    event TokenActionGroupActivated(
+interface IGroupActionChatManagerEvents {
+    event GroupActionChatActivated(
         address indexed tokenAddress,
         uint256 indexed actionId,
         uint256 indexed groupId,
@@ -19,18 +19,22 @@ interface ITokenActionScopeManagerBaseEvents {
     );
 }
 
-interface ITokenActionScopeManagerBase is
+interface IGroupActionChatManager is
     IManagerBase,
-    ITokenActionScopeManagerBaseEvents,
-    ITokenActionScopeManagerBaseErrors
+    IGroupActionChatManagerEvents,
+    IGroupActionChatManagerErrors
 {
+    function GROUP_ACTION_EXECUTOR_ADDRESS() external view returns (address);
+
     function RECENT_ROUNDS() external view returns (uint256);
+
+    function SUBMIT_ADDRESS() external view returns (address);
 
     function activate(address tokenAddress, uint256 actionId) external returns (uint256 groupId);
 
     function actionByGroupId(uint256 groupId) external view returns (address tokenAddress, uint256 actionId);
 
-    function groupIdByActionId(address tokenAddress, uint256 actionId) external view returns (uint256);
+    function groupIdByActionId(address tokenAddress, uint256 actionId) external view returns (uint256 groupId);
 
     function groupIdsByActionIds(address tokenAddress, uint256[] calldata actionIds)
         external
@@ -40,7 +44,7 @@ interface ITokenActionScopeManagerBase is
     function actionsByGroupIds(uint256[] calldata groupIds)
         external
         view
-        returns (address[] memory tokens, uint256[] memory actionIds);
+        returns (address[] memory tokenAddresses, uint256[] memory actionIds);
 
     function actions(address tokenAddress, uint256 offset, uint256 limit, bool reverse)
         external

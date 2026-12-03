@@ -4,16 +4,18 @@ pragma solidity =0.8.37;
 import {Script} from "@forge-std/Script.sol";
 import {console2} from "@forge-std/console2.sol";
 
+import {IGroupActionExecutor} from "@action/interfaces/IGroupActionExecutor.sol";
 import {IMemberNFT} from "@core/interfaces/IMemberNFT.sol";
 import {IPhase} from "@core/interfaces/IPhase.sol";
 import {IStake} from "@core/interfaces/IStake.sol";
+import {ISubmit, ISubmitErrors} from "@core/interfaces/ISubmit.sol";
 import {IVote} from "@core/interfaces/IVote.sol";
-import {IActionTarget} from "@action/interfaces/IActionTarget.sol";
 
 import {GroupAdmin} from "../../src/GroupAdmin.sol";
 import {GroupChatBanList} from "../../src/GroupChatBanList.sol";
 import {GroupChat} from "../../src/GroupChat.sol";
 import {GroupMember} from "../../src/GroupMember.sol";
+import {IGroupActionChatManager} from "../../src/interfaces/managers/IGroupActionChatManager.sol";
 import {IGroupAdmin} from "../../src/interfaces/IGroupAdmin.sol";
 import {IGroupChatBanList} from "../../src/interfaces/IGroupChatBanList.sol";
 import {IGroupChat} from "../../src/interfaces/IGroupChat.sol";
@@ -23,9 +25,8 @@ import {IGovVotedBanSource} from "../../src/interfaces/sources/ban/IGovVotedBanS
 import {IGroupJoinScopeSource} from "../../src/interfaces/sources/scope/IGroupJoinScopeSource.sol";
 import {IGroupMemberScope} from "../../src/interfaces/sources/scope/IGroupMemberScope.sol";
 import {IManagerBase} from "../../src/interfaces/managers/IManagerBase.sol";
-import {ITokenActionScopeManagerBase} from "../../src/interfaces/managers/IGroupActionChatManager.sol";
-import {TokenActionGovManager} from "../../src/managers/GroupActionGovManager.sol";
-import {TokenActionMainManager} from "../../src/managers/GroupActionMainManager.sol";
+import {GroupActionGovManager} from "../../src/managers/GroupActionGovManager.sol";
+import {GroupActionMainManager} from "../../src/managers/GroupActionMainManager.sol";
 import {TokenGovManager} from "../../src/managers/TokenGovManager.sol";
 import {TokenMainManager} from "../../src/managers/TokenMainManager.sol";
 import {AdminBanSource} from "../../src/sources/ban/AdminBanSource.sol";
@@ -42,7 +43,6 @@ contract DeployGroupChat is Script {
     struct Dependencies {
         address groupNft;
         address phase;
-        address actionTarget;
         address groupActionExecutor;
     }
 
@@ -75,8 +75,8 @@ contract DeployGroupChat is Script {
         address groupJoinScopeSource;
         address tokenMainManager;
         address tokenGovManager;
-        address tokenActionGovManager;
-        address tokenActionMainManager;
+        address groupActionMainManager;
+        address groupActionGovManager;
     }
 
     function run() external returns (DeployedAddresses memory deployed) {
@@ -88,17 +88,16 @@ contract DeployGroupChat is Script {
 
         vm.startBroadcast();
         _deployCore(deps, config, deployed);
-        _deployManagers(deps, config, deployed);
+        _deployManagers(deps, core, config, deployed);
         vm.stopBroadcast();
 
-        _validateDeployment(deps, config, deployed);
+        _validateDeployment(deps, core, config, deployed);
         _logDeploymentSummary(deployed);
     }
 
     function _loadDependencies() internal view returns (Dependencies memory deps) {
         deps.groupNft = vm.envAddress("MEMBER_NFT_ADDRESS");
         deps.phase = vm.envAddress("PHASE_ADDRESS");
-        deps.actionTarget = vm.envAddress("ACTION_TARGET_ADDRESS");
         deps.groupActionExecutor = vm.envAddress("GROUP_ACTION_EXECUTOR_ADDRESS");
     }
 
@@ -112,41 +111,71 @@ contract DeployGroupChat is Script {
         });
     }
 
-    function _validateDependencies(Dependencies memory deps, CoreAddresses memory core) internal view {
+    function _validateDependencies(
+        Dependencies memory deps,
+        CoreAddresses memory core
+    ) internal view {
         require(deps.groupNft.code.length != 0, "MemberNFT must be a deployed contract");
         require(deps.phase.code.length != 0, "Phase must be a deployed contract");
-        require(deps.actionTarget.code.length != 0, "ActionTarget must be a deployed contract");
         require(deps.groupActionExecutor.code.length != 0, "GroupActionExecutor must be a deployed contract");
+        require(
+            !IGroupActionExecutor(deps.groupActionExecutor).isGroupMember(0, 0),
+            "GroupActionExecutor.isGroupMember(0,0) must be false"
+        );
         require(IPhase(deps.phase).ORIGIN_PHASE_BLOCKS() != 0, "Phase.ORIGIN_PHASE_BLOCKS must be > 0");
-        require(
-            IActionTarget(deps.actionTarget).MEMBER_NFT_ADDRESS() == deps.groupNft,
-            "ActionTarget.MEMBER_NFT_ADDRESS mismatch"
-        );
-        require(
-            IActionTarget(deps.actionTarget).PHASE_ADDRESS() == deps.phase,
-            "ActionTarget.PHASE_ADDRESS mismatch"
-        );
 
         address love20 = IMemberNFT(deps.groupNft).LOVE20_TOKEN_ADDRESS();
         require(love20.code.length != 0, "MemberNFT.LOVE20_TOKEN_ADDRESS must be a contract");
         require(love20 == core.love20, "MemberNFT root token mismatch");
 
-        address submit = IActionTarget(deps.actionTarget).SUBMIT_ADDRESS();
-        address vote = IActionTarget(deps.actionTarget).VOTE_ADDRESS();
-        require(submit.code.length != 0, "ActionTarget.SUBMIT_ADDRESS must be a contract");
-        require(vote.code.length != 0, "ActionTarget.VOTE_ADDRESS must be a contract");
-        address stake = IVote(vote).STAKE_ADDRESS();
+        require(core.submit.code.length != 0, "SUBMIT_ADDRESS must be a contract");
+        bytes memory expectedSubmitProbeRevert =
+            abi.encodeWithSelector(ISubmitErrors.ProposalNotFound.selector, core.love20, uint256(0));
+        (bool submitProbeSucceeded, bytes memory submitProbeReturnData) =
+            core.submit.staticcall(abi.encodeCall(ISubmit.proposalExecutor, (core.love20, uint256(0))));
+        require(
+            !submitProbeSucceeded && keccak256(submitProbeReturnData) == keccak256(expectedSubmitProbeRevert),
+            "SUBMIT_ADDRESS proposalExecutor compatibility mismatch"
+        );
+        require(core.vote.code.length != 0, "VOTE_ADDRESS must be a contract");
+        require(IVote(core.vote).SUBMIT_ADDRESS() == core.submit, "Vote.SUBMIT_ADDRESS mismatch");
+        require(IVote(core.vote).PHASE_ADDRESS() == deps.phase, "Vote.PHASE_ADDRESS mismatch");
+
+        address stake = IVote(core.vote).STAKE_ADDRESS();
         require(stake.code.length != 0, "Vote.STAKE_ADDRESS must be a contract");
+        require(stake == core.stake, "Vote.STAKE_ADDRESS mismatch");
         require(IStake(stake).PHASE_ADDRESS() == deps.phase, "Stake.PHASE_ADDRESS mismatch");
+
         address launch = IStake(stake).LAUNCH_ADDRESS();
         require(launch.code.length != 0, "Stake.LAUNCH_ADDRESS must be a contract");
-        require(submit == core.submit, "ActionTarget.SUBMIT_ADDRESS mismatch");
-        require(vote == core.vote, "ActionTarget.VOTE_ADDRESS mismatch");
-        require(stake == core.stake, "Vote.STAKE_ADDRESS mismatch");
         require(launch == core.launch, "Stake.LAUNCH_ADDRESS mismatch");
+
+        require(
+            IGroupActionExecutor(deps.groupActionExecutor).MEMBER_NFT_ADDRESS() == deps.groupNft,
+            "GroupActionExecutor.MEMBER_NFT_ADDRESS mismatch"
+        );
+        require(
+            IGroupActionExecutor(deps.groupActionExecutor).PHASE_ADDRESS() == deps.phase,
+            "GroupActionExecutor.PHASE_ADDRESS mismatch"
+        );
+        require(
+            IGroupActionExecutor(deps.groupActionExecutor).STAKE_ADDRESS() == core.stake,
+            "GroupActionExecutor.STAKE_ADDRESS mismatch"
+        );
+        require(
+            IGroupActionExecutor(deps.groupActionExecutor).VOTE_ADDRESS() == core.vote,
+            "GroupActionExecutor.VOTE_ADDRESS mismatch"
+        );
+        require(
+            IGroupActionExecutor(deps.groupActionExecutor).SUBMIT_ADDRESS() == core.submit,
+            "GroupActionExecutor.SUBMIT_ADDRESS mismatch"
+        );
     }
 
-    function _validateConfig(Dependencies memory deps, DeployConfig memory config) internal view {
+    function _validateConfig(
+        Dependencies memory deps,
+        DeployConfig memory config
+    ) internal view {
         require(block.chainid == config.chainId, "Chain ID mismatch");
         require(config.actionRecentRounds != 0, "GROUP_CHAT_ACTION_RECENT_ROUNDS must be > 0");
         require(config.maxAdminIds != 0, "GROUP_CHAT_MAX_ADMIN_IDS must be > 0");
@@ -169,9 +198,6 @@ contract DeployGroupChat is Script {
         }
     }
 
-    // Plugin slots are mandatory keys: zero address = not mounted, a missing key reverts. "Not
-    // configured" and "chose not to mount" must not share one representation, otherwise a
-    // misspelled key would silently deploy a group without plugins.
     function _loadConfig() internal view returns (DeployConfig memory config) {
         config.chainId = vm.envUint("CHAIN_ID");
         config.beforePostPlugin = vm.envAddress("GROUP_CHAT_BEFORE_POST_PLUGIN_ADDRESS");
@@ -182,9 +208,11 @@ contract DeployGroupChat is Script {
         config.banThresholdRatio = vm.envUint("GROUP_CHAT_BAN_THRESHOLD_RATIO");
     }
 
-    function _deployCore(Dependencies memory deps, DeployConfig memory config, DeployedAddresses memory deployed)
-        internal
-    {
+    function _deployCore(
+        Dependencies memory deps,
+        DeployConfig memory config,
+        DeployedAddresses memory deployed
+    ) internal {
         deployed.groupAdmin = address(new GroupAdmin(deps.groupNft, config.maxAdminIds));
         deployed.groupChat = address(new GroupChat(deployed.groupAdmin, deps.phase));
         deployed.groupChatBanList = address(new GroupChatBanList(deployed.groupAdmin));
@@ -198,16 +226,19 @@ contract DeployGroupChat is Script {
             address(new GroupJoinScopeSource(deployed.groupMember, deps.groupActionExecutor));
     }
 
-    function _deployManagers(Dependencies memory deps, DeployConfig memory config, DeployedAddresses memory deployed)
-        internal
-    {
+    function _deployManagers(
+        Dependencies memory deps,
+        CoreAddresses memory core,
+        DeployConfig memory config,
+        DeployedAddresses memory deployed
+    ) internal {
         deployed.tokenMainManager = address(
             new TokenMainManager(
                 deployed.groupChat,
                 deployed.govVotedBanSource,
                 config.beforePostPlugin,
                 config.afterPostPlugin,
-                deps.actionTarget
+                core.vote
             )
         );
         deployed.tokenGovManager = address(
@@ -216,26 +247,28 @@ contract DeployGroupChat is Script {
                 deployed.govVotedBanSource,
                 config.beforePostPlugin,
                 config.afterPostPlugin,
-                deps.actionTarget
+                core.vote
             )
         );
-        deployed.tokenActionGovManager = address(
-            new TokenActionGovManager(
+        deployed.groupActionMainManager = address(
+            new GroupActionMainManager(
                 deployed.groupChat,
                 deployed.govVotedBanSource,
                 config.beforePostPlugin,
                 config.afterPostPlugin,
-                deps.actionTarget,
+                core.vote,
+                deps.groupActionExecutor,
                 config.actionRecentRounds
             )
         );
-        deployed.tokenActionMainManager = address(
-            new TokenActionMainManager(
+        deployed.groupActionGovManager = address(
+            new GroupActionGovManager(
                 deployed.groupChat,
                 deployed.govVotedBanSource,
                 config.beforePostPlugin,
                 config.afterPostPlugin,
-                deps.actionTarget,
+                core.vote,
+                deps.groupActionExecutor,
                 config.actionRecentRounds
             )
         );
@@ -243,6 +276,7 @@ contract DeployGroupChat is Script {
 
     function _validateDeployment(
         Dependencies memory deps,
+        CoreAddresses memory core,
         DeployConfig memory config,
         DeployedAddresses memory deployed
     ) internal view {
@@ -294,19 +328,45 @@ contract DeployGroupChat is Script {
             "join scope executor mismatch"
         );
 
-        _validateManager(deployed.tokenMainManager, deps, config, deployed, false);
-        _validateManager(deployed.tokenGovManager, deps, config, deployed, false);
-        _validateManager(deployed.tokenActionGovManager, deps, config, deployed, true);
-        _validateManager(deployed.tokenActionMainManager, deps, config, deployed, true);
+        _validateManager(
+            deployed.tokenMainManager, "TOKEN_MAIN_MANAGER", "tm", deps, core, config, deployed
+        );
+        _validateManager(
+            deployed.tokenGovManager, "TOKEN_GOV_MANAGER", "tg", deps, core, config, deployed
+        );
+        _validateActionManager(
+            deployed.groupActionMainManager,
+            "GROUP_ACTION_MAIN_MANAGER",
+            "am",
+            deps,
+            core,
+            config,
+            deployed
+        );
+        _validateActionManager(
+            deployed.groupActionGovManager,
+            "GROUP_ACTION_GOV_MANAGER",
+            "ag",
+            deps,
+            core,
+            config,
+            deployed
+        );
     }
 
     function _validateManager(
         address manager,
+        string memory managerName,
+        string memory expectedTypeCode,
         Dependencies memory deps,
+        CoreAddresses memory core,
         DeployConfig memory config,
-        DeployedAddresses memory deployed,
-        bool isAction
+        DeployedAddresses memory deployed
     ) internal view {
+        require(
+            keccak256(bytes(IManagerBase(manager).TYPE_CODE())) == keccak256(bytes(expectedTypeCode)),
+            string.concat(managerName, ": TYPE_CODE mismatch")
+        );
         require(IManagerBase(manager).GROUP_CHAT_ADDRESS() == deployed.groupChat, "manager chat mismatch");
         require(IManagerBase(manager).GROUP_ADDRESS() == deps.groupNft, "manager group mismatch");
         require(
@@ -321,12 +381,34 @@ contract DeployGroupChat is Script {
             IManagerBase(manager).AFTER_POST_PLUGIN_ADDRESS() == config.afterPostPlugin,
             "manager after plugin mismatch"
         );
-        if (isAction) {
-            require(
-                ITokenActionScopeManagerBase(manager).RECENT_ROUNDS() == config.actionRecentRounds,
-                "manager recent rounds mismatch"
-            );
-        }
+        require(IManagerBase(manager).STAKE_ADDRESS() == core.stake, "manager stake mismatch");
+        require(IManagerBase(manager).LAUNCH_ADDRESS() == core.launch, "manager launch mismatch");
+        require(IManagerBase(manager).PHASE_ADDRESS() == deps.phase, "manager phase mismatch");
+        require(IManagerBase(manager).VOTE_ADDRESS() == core.vote, "manager vote mismatch");
+    }
+
+    function _validateActionManager(
+        address manager,
+        string memory managerName,
+        string memory expectedTypeCode,
+        Dependencies memory deps,
+        CoreAddresses memory core,
+        DeployConfig memory config,
+        DeployedAddresses memory deployed
+    ) internal view {
+        _validateManager(manager, managerName, expectedTypeCode, deps, core, config, deployed);
+        require(
+            IGroupActionChatManager(manager).GROUP_ACTION_EXECUTOR_ADDRESS() == deps.groupActionExecutor,
+            string.concat(managerName, ": GROUP_ACTION_EXECUTOR_ADDRESS mismatch")
+        );
+        require(
+            IGroupActionChatManager(manager).RECENT_ROUNDS() == config.actionRecentRounds,
+            string.concat(managerName, ": RECENT_ROUNDS mismatch")
+        );
+        require(
+            IGroupActionChatManager(manager).SUBMIT_ADDRESS() == core.submit,
+            string.concat(managerName, ": SUBMIT_ADDRESS mismatch")
+        );
     }
 
     function _logDeploymentSummary(DeployedAddresses memory deployed) internal pure {
@@ -341,7 +423,7 @@ contract DeployGroupChat is Script {
         console2.log("GROUP_JOIN_SCOPE_SOURCE_ADDRESS=", deployed.groupJoinScopeSource);
         console2.log("TOKEN_MAIN_MANAGER_ADDRESS=", deployed.tokenMainManager);
         console2.log("TOKEN_GOV_MANAGER_ADDRESS=", deployed.tokenGovManager);
-        console2.log("TOKEN_ACTION_GOV_MANAGER_ADDRESS=", deployed.tokenActionGovManager);
-        console2.log("TOKEN_ACTION_MAIN_MANAGER_ADDRESS=", deployed.tokenActionMainManager);
+        console2.log("GROUP_ACTION_MAIN_MANAGER_ADDRESS=", deployed.groupActionMainManager);
+        console2.log("GROUP_ACTION_GOV_MANAGER_ADDRESS=", deployed.groupActionGovManager);
     }
 }

@@ -1,26 +1,34 @@
 // SPDX-License-Identifier: MIT
 pragma solidity =0.8.37;
 
+import {JoinInfo} from "@action/interfaces/IGroupActionJoin.sol";
+import {ExecutorMode, ISubmitErrors} from "@core/interfaces/ISubmit.sol";
+
 contract MockLOVE20Protocols {
     string public symbol = "TestLOVE20";
     uint256 internal _currentRound = 1;
+    uint256 internal _currentJoinRound = 1;
     address public memberNFTAddress;
     address public phaseAddress;
     address internal submitAddress;
     address internal voteAddress;
     address internal stakeAddress;
     address internal launchAddress;
+    bool internal zeroMembership;
 
     mapping(address => uint256) public balances;
     mapping(address => mapping(address => uint256)) public allowance;
     mapping(address => mapping(uint256 => uint256)) internal _govPower;
     mapping(address => uint256) internal _totalGovPower;
     mapping(address => mapping(uint256 => mapping(uint256 => mapping(uint256 => uint256)))) public actionVotes;
-    mapping(address => mapping(uint256 => uint256[])) internal _actionIdsByMemberId;
-    mapping(address => mapping(uint256 => mapping(uint256 => bool))) internal _joined;
     mapping(address => uint256) public proposalCounts;
     mapping(address => uint8) internal _love20TokenFlags;
-    mapping(address => mapping(uint256 => bool)) internal _plainProposal;
+    mapping(address => mapping(uint256 => address)) internal _proposalExecutors;
+    mapping(address => mapping(uint256 => ExecutorMode)) internal _proposalExecutorModes;
+    mapping(address => mapping(uint256 => address)) internal _joinTokenAddresses;
+    mapping(address => mapping(uint256 => mapping(uint256 => mapping(uint256 => uint256)))) internal _joinGroupIds;
+    mapping(address => mapping(uint256 => mapping(uint256 => mapping(uint256 => uint256)))) internal _ownAmounts;
+    mapping(address => mapping(uint256 => mapping(uint256 => mapping(uint256 => uint256)))) internal _providerAmounts;
 
     constructor() {
         // The mock plays the phase as well, so the round the managers read is the one it reports.
@@ -37,6 +45,10 @@ contract MockLOVE20Protocols {
 
     function setCurrentRound(uint256 round) external {
         _currentRound = round;
+    }
+
+    function setCurrentJoinRound(uint256 round) external {
+        _currentJoinRound = round;
     }
 
     function setMemberNFTAddress(address memberNFTAddress_) external {
@@ -63,6 +75,10 @@ contract MockLOVE20Protocols {
         launchAddress = launchAddress_;
     }
 
+    function setZeroMembership(bool zeroMembership_) external {
+        zeroMembership = zeroMembership_;
+    }
+
     function setBalance(address account, uint256 balance) external {
         balances[account] = balance;
     }
@@ -80,23 +96,57 @@ contract MockLOVE20Protocols {
         proposalCounts[token] = count;
     }
 
-    function setPlainProposal(address token, uint256 proposalId) external {
-        _plainProposal[token][proposalId] = true;
+    function setProposalExecutor(
+        address token,
+        uint256 proposalId,
+        address executor,
+        ExecutorMode mode
+    ) external {
+        _proposalExecutors[token][proposalId] = executor;
+        _proposalExecutorModes[token][proposalId] = mode;
     }
 
-    function setActionVotes(address token, uint256 round, uint256 memberId, uint256 actionId, uint256 votes) external {
+    function setJoinTokenAddress(
+        address token,
+        uint256 actionId,
+        address tokenAddress
+    ) external {
+        _joinTokenAddresses[token][actionId] = tokenAddress;
+    }
+
+    function setParticipation(
+        address token,
+        uint256 round,
+        uint256 actionId,
+        uint256 memberId,
+        uint256 groupId,
+        uint256 ownAmount,
+        uint256 providerAmount
+    ) external {
+        _joinGroupIds[token][actionId][round][memberId] = groupId;
+        _ownAmounts[token][actionId][round][memberId] = ownAmount;
+        _providerAmounts[token][actionId][round][memberId] = providerAmount;
+    }
+
+    function clearParticipation(
+        address token,
+        uint256 round,
+        uint256 actionId,
+        uint256 memberId
+    ) external {
+        delete _joinGroupIds[token][actionId][round][memberId];
+        delete _ownAmounts[token][actionId][round][memberId];
+        delete _providerAmounts[token][actionId][round][memberId];
+    }
+
+    function setActionVotes(
+        address token,
+        uint256 round,
+        uint256 memberId,
+        uint256 actionId,
+        uint256 votes
+    ) external {
         actionVotes[token][round][memberId][actionId] = votes;
-    }
-
-    function setActionJoined(address token, uint256 actionId, uint256 memberId, bool joined) external {
-        _joined[token][actionId][memberId] = joined;
-        if (joined) {
-            _actionIdsByMemberId[token][memberId].push(actionId);
-        }
-    }
-
-    function clearActionJoined(address token, uint256 memberId) external {
-        delete _actionIdsByMemberId[token][memberId];
     }
 
     function balanceOf(address account) external view returns (uint256) {
@@ -140,6 +190,13 @@ contract MockLOVE20Protocols {
 
     function SUBMIT_ADDRESS() external view returns (address) {
         return submitAddress;
+    }
+
+    function isGroupMember(
+        uint256 groupId,
+        uint256 memberId
+    ) external view returns (bool) {
+        return groupId == 0 && memberId == 0 && zeroMembership;
     }
 
     // The real `Stake` is round-keyed; this double answers only the round the phase reports (zero otherwise).
@@ -186,24 +243,47 @@ contract MockLOVE20Protocols {
         proposalIdList = new uint256[](0);
     }
 
-    function executorByActionId(address tokenAddress, uint256 actionId) external view returns (address) {
-        if (_plainProposal[tokenAddress][actionId] || actionId == 0 || actionId > proposalCounts[tokenAddress]) {
-            return address(0);
-        }
-        return address(this);
-    }
-
-    function actionIdsByMemberId(address tokenAddress, uint256 memberId, uint256, uint256, bool)
+    function proposalExecutor(
+        address tokenAddress,
+        uint256 proposalId
+    )
         external
         view
-        returns (uint256[] memory actionIds, uint256 total)
+        returns (
+            address executor,
+            ExecutorMode executorMode
+        )
     {
-        uint256[] storage stored = _actionIdsByMemberId[tokenAddress][memberId];
-        total = stored.length;
-        actionIds = new uint256[](0);
+        if (proposalId == 0) {
+            revert ISubmitErrors.ProposalNotFound(tokenAddress, proposalId);
+        }
+        return (_proposalExecutors[tokenAddress][proposalId], _proposalExecutorModes[tokenAddress][proposalId]);
     }
 
-    function isJoined(address tokenAddress, uint256 actionId, uint256 memberId) external view returns (bool) {
-        return _joined[tokenAddress][actionId][memberId];
+    function joinTokenAddress(
+        address tokenAddress,
+        uint256 actionId
+    ) external view returns (address) {
+        return _joinTokenAddresses[tokenAddress][actionId];
+    }
+
+    function currentJoinRound() external view returns (uint256) {
+        require(_currentJoinRound != 0, "JOIN_NOT_STARTED");
+        return _currentJoinRound;
+    }
+
+    function joinInfo(
+        address tokenAddress,
+        uint256 round,
+        uint256 actionId,
+        uint256 memberId
+    )
+        external
+        view
+        returns (JoinInfo memory info)
+    {
+        info.groupId = _joinGroupIds[tokenAddress][actionId][round][memberId];
+        info.ownAmount = _ownAmounts[tokenAddress][actionId][round][memberId];
+        info.providerAmount = _providerAmounts[tokenAddress][actionId][round][memberId];
     }
 }

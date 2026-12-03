@@ -85,8 +85,8 @@ set +a
 for field in GROUP_ADMIN_ADDRESS GROUP_CHAT_ADDRESS \
     GROUP_CHAT_BAN_LIST_ADDRESS ADMIN_BAN_SOURCE_ADDRESS GOV_VOTED_BAN_SOURCE_ADDRESS \
     GROUP_MEMBER_ADDRESS GROUP_MEMBER_SCOPE_ADDRESS GROUP_JOIN_SCOPE_SOURCE_ADDRESS \
-    TOKEN_MAIN_MANAGER_ADDRESS TOKEN_GOV_MANAGER_ADDRESS TOKEN_ACTION_GOV_MANAGER_ADDRESS \
-    TOKEN_ACTION_MAIN_MANAGER_ADDRESS; do
+    TOKEN_MAIN_MANAGER_ADDRESS TOKEN_GOV_MANAGER_ADDRESS \
+    GROUP_ACTION_MAIN_MANAGER_ADDRESS GROUP_ACTION_GOV_MANAGER_ADDRESS; do
     if [[ ! ${!field:-} =~ ^0x[0-9a-fA-F]{40}$ ]] || [[ ${!field:-} = 0x0000000000000000000000000000000000000000 ]]; then
         echo "Error: Missing or invalid $field in $NETWORK_DIR/addresses.group-chat.params"
         exit 1
@@ -130,20 +130,20 @@ encode_args "GroupJoinScopeSource" "constructor(address,address)" \
 JOINSCOPESOURCE_ARGS="$ENCODED"
 encode_args "TokenMainManager" "constructor(address,address,address,address,address)" \
     "$GROUP_CHAT_ADDRESS" "$GOV_VOTED_BAN_SOURCE_ADDRESS" "$before_post_plugin" "$after_post_plugin" \
-    "$ACTION_TARGET_ADDRESS"
+    "$VOTE_ADDRESS"
 MAINMANAGER_ARGS="$ENCODED"
 encode_args "TokenGovManager" "constructor(address,address,address,address,address)" \
     "$GROUP_CHAT_ADDRESS" "$GOV_VOTED_BAN_SOURCE_ADDRESS" "$before_post_plugin" "$after_post_plugin" \
-    "$ACTION_TARGET_ADDRESS"
+    "$VOTE_ADDRESS"
 GOVMANAGER_ARGS="$ENCODED"
-encode_args "TokenActionGovManager" "constructor(address,address,address,address,address,uint256)" \
+encode_args "GroupActionMainManager" "constructor(address,address,address,address,address,address,uint256)" \
     "$GROUP_CHAT_ADDRESS" "$GOV_VOTED_BAN_SOURCE_ADDRESS" "$before_post_plugin" "$after_post_plugin" \
-    "$ACTION_TARGET_ADDRESS" "$GROUP_CHAT_ACTION_RECENT_ROUNDS"
-ACTIONGOVMANAGER_ARGS="$ENCODED"
-encode_args "TokenActionMainManager" "constructor(address,address,address,address,address,uint256)" \
+    "$VOTE_ADDRESS" "$GROUP_ACTION_EXECUTOR_ADDRESS" "$GROUP_CHAT_ACTION_RECENT_ROUNDS"
+GROUPACTIONMAINMANAGER_ARGS="$ENCODED"
+encode_args "GroupActionGovManager" "constructor(address,address,address,address,address,address,uint256)" \
     "$GROUP_CHAT_ADDRESS" "$GOV_VOTED_BAN_SOURCE_ADDRESS" "$before_post_plugin" "$after_post_plugin" \
-    "$ACTION_TARGET_ADDRESS" "$GROUP_CHAT_ACTION_RECENT_ROUNDS"
-ACTIONMAINMANAGER_ARGS="$ENCODED"
+    "$VOTE_ADDRESS" "$GROUP_ACTION_EXECUTOR_ADDRESS" "$GROUP_CHAT_ACTION_RECENT_ROUNDS"
+GROUPACTIONGOVMANAGER_ARGS="$ENCODED"
 
 # --watch polls the verification result: a rejection fails the step instead of treating the
 # submission as success.
@@ -165,7 +165,9 @@ verify_contract "$GROUP_MEMBER_SCOPE_ADDRESS" GroupMemberScope "src/sources/scop
 verify_contract "$GROUP_JOIN_SCOPE_SOURCE_ADDRESS" GroupJoinScopeSource "src/sources/scope/GroupJoinScopeSource.sol" "$JOINSCOPESOURCE_ARGS"
 verify_contract "$TOKEN_MAIN_MANAGER_ADDRESS" TokenMainManager "src/managers/TokenMainManager.sol" "$MAINMANAGER_ARGS"
 verify_contract "$TOKEN_GOV_MANAGER_ADDRESS" TokenGovManager "src/managers/TokenGovManager.sol" "$GOVMANAGER_ARGS"
-verify_contract "$TOKEN_ACTION_GOV_MANAGER_ADDRESS" TokenActionGovManager "src/managers/GroupActionGovManager.sol" "$ACTIONGOVMANAGER_ARGS"
-verify_contract "$TOKEN_ACTION_MAIN_MANAGER_ADDRESS" TokenActionMainManager "src/managers/GroupActionMainManager.sol" "$ACTIONMAINMANAGER_ARGS"
+verify_contract "$GROUP_ACTION_MAIN_MANAGER_ADDRESS" GroupActionMainManager \
+    "src/managers/GroupActionMainManager.sol" "$GROUPACTIONMAINMANAGER_ARGS"
+verify_contract "$GROUP_ACTION_GOV_MANAGER_ADDRESS" GroupActionGovManager \
+    "src/managers/GroupActionGovManager.sol" "$GROUPACTIONGOVMANAGER_ARGS"
 
 echo "✓ Source verification succeeded for all 12 contracts"
