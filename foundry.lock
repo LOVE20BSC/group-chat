@@ -1,6 +1,6 @@
 {
   "lib/action": {
-    "rev": "43fccc6a6745737c687d6fc5169d9593202a0dd5"
+    "rev": "f43580c1e6bef7ce272dcbffc74d77db5ccd09e3"
   },
   "lib/forge-std": {
     "tag": {
