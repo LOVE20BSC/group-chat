@@ -83,17 +83,22 @@ cp script/network/anvil31337_dev/{network.params,group-chat.params} script/netwo
 
 ## 地址来源
 
-`anvil31337_dev` 的唯一规范来源是完整导出 `../anvil/export/deployments/anvil31337_dev.json`。
-三份已跟踪的 `addresses.*.params` 是从 cut parent `46650c4` 原样保留的历史部署快照，本仓最后一次
-对齐它们的提交是 `45f1966`。这些文件仍是迁移前的地址语义，本次四类 Manager 改造不伪造、改名或
-手工同步其中任何地址。
+`anvil31337_dev` 的唯一规范来源是完整导出 `../anvil/export/deployments/anvil31337_dev.json`。三份已跟踪的
+`script/network/anvil31337_dev/addresses.{core,action,group-chat}.params` 由
+`script/network/sync-anvil-addresses.py` 从该导出渲染，文件头写明来源与刷新命令，不要手工编辑：
 
-当前生成器契约与历史快照的键不同：Core 固定输出 8 个键；Action 输出 3 个执行器与 6 个链接库键；
-group-chat 输出 `ADDRESS_FIELDS` 的 12 个键，其中链群行动 Manager 使用
-`GROUP_ACTION_MAIN_MANAGER_ADDRESS` 与 `GROUP_ACTION_GOV_MANAGER_ADDRESS`。历史 Action 文件仍含
-`ACTION_TARGET_ADDRESS`，且早于当前 6 个链接库键；历史 group-chat 文件仍使用
-`TOKEN_ACTION_MAIN_MANAGER_ADDRESS` / `TOKEN_ACTION_GOV_MANAGER_ADDRESS`。不要把旧快照改造成
-生成器格式，也不要据此伪造新部署地址。
+```sh
+python3 script/network/sync-anvil-addresses.py          # 重写三份快照
+python3 script/network/sync-anvil-addresses.py --check  # 只读比对，不连接链
+```
+
+生成器要求导出的 `network` / `chainId` 为 `anvil31337_dev` / `31337`，并按固定的键集与键序渲染：
+Core 8 键；Action 11 键，即 `LP_EXECUTOR_ADDRESS`、`GROUP_MANAGER_ADDRESS`、
+`GROUP_MEMBER_RELATION_ADDRESS`、`GROUP_ACTION_EXECUTOR_ADDRESS`、`GROUP_SERVICE_EXECUTOR_ADDRESS`
+与 6 个链接库键（含 `GROUP_SERVICE_PARTNERS_LIBRARY_ADDRESS`，不再有 `GROUP_SERVICE_RECIPIENTS_*`）；
+group-chat 12 键，其中链群行动 Manager 使用 `GROUP_ACTION_MAIN_MANAGER_ADDRESS` 与
+`GROUP_ACTION_GOV_MANAGER_ADDRESS`（不再有 `TOKEN_ACTION_*`）。导出缺少任一必需键时生成器直接报错，
+不会写出任何文件。
 
 单独部署 group-chat 时，必须从同一链上已部署的 core 与 action 网络目录重新复制匹配的完整文件，
 不要手工转抄地址：
@@ -103,31 +108,13 @@ cp ../core/script/network/<network>/addresses.core.params script/network/<networ
 cp ../action/script/network/<network>/addresses.action.params script/network/<network>/
 ```
 
-workspace 内复核 `anvil31337_dev` 时使用 canonical 生成器。`--check` 只读验证导出与三份地址文件，
-不连接链：
+`--check` 逐字节比对渲染结果与已跟踪快照，缺文件或内容过期时列出路径并以非零退出，适合放进 CI 前置检查。
+`test/deploy_scripts_test.py` 不读取已跟踪快照：它在临时目录里用虚构导出覆盖完整 Core、Action 与四类
+Manager schema，校验输出 schema、Main/Gov 地址互异、可重现输出、`--check` 与坏输入，共 20 例。
 
-```sh
-python3 test/deploy_scripts_test.py
-python3 script/network/sync-anvil-addresses.py --check
-```
-
-第一条命令使用自包含的模拟导出覆盖完整 Core、Action 与四类 Manager schema，不读取或修改已跟踪快照。
-第二条命令在当前历史快照上会报告缺键或过期，这是地址快照迁移被明确推迟后的预期结果；在统一重新部署、
-发布新的 canonical 导出并重导三份快照之前，不应把该失败当作 CI 回归。只 checkout 本仓与 `lib/` 时，
-第一条仍应通过 20 个部署脚本用例及生成器 fixture，第二条会明确报告 canonical 导出或快照不匹配。
-
-`addresses.core.params`、`addresses.action.params` 与 `addresses.group-chat.params` 必须一起更新；
-其中 Action 文件包含三个执行器地址和六个链接库地址。干净 bootstrap 重新导出后先检查，实际地址变化时再同步：
-
-```sh
-python3 script/network/sync-anvil-addresses.py
-```
-
-统一重新部署并发布新的 canonical 导出后，先执行写入命令从同一导出重写三份文件，再执行 `--check`，
-最后审查三文件 diff。生成器通过临时文件加 rename 保证每个文件单独原子替换，但三文件不是同一事务；
-中途失败时可能只有部分文件已更新，必须按 diff 重跑并在三份输出一致后提交。两条命令都不连接链。
-`test/deploy_scripts_test.py` 使用临时目录中的虚构 Core、3 个 Action 执行器、6 个 Action 链接库与
-12 个 group-chat 地址，精确校验输出 schema、Main/Gov 地址互异、可重现输出、`--check` 和坏输入；
-模拟地址不写入已跟踪快照。
+`addresses.core.params`、`addresses.action.params` 与 `addresses.group-chat.params` 必须一起更新。
+干净 bootstrap，或统一重新部署并发布新的 canonical 导出后，先执行写入命令从同一导出重写三份文件，
+再执行 `--check`，最后审查三文件 diff。生成器通过临时文件加 rename 保证每个文件单独原子替换，
+但三文件不是同一事务；中途失败时可能只有部分文件已更新，必须按 diff 重跑并在三份输出一致后提交。
 
 公开参数和地址会随仓库发布到 GitHub Pages。`network.params` 的 `RPC_URL` 只填公开节点；验证 API Key、密码和带凭据的私有 RPC 统一写入已忽略的 `.account`，其中 `RPC_URL` 可覆盖公开节点。部署步骤必需 `.account`；只读校验在它存在时读取；验证步骤仅在实际提交验证时要求其中的 `ETHERSCAN_API_KEY`，不接受环境变量补位。
