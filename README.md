@@ -2,7 +2,16 @@
 
 Group Chat 负责公开链上群聊业务（`GroupChat`、`GroupAdmin`、`GroupMember`、`GroupChatBanList`、规则 source、typed Manager），依赖 `core` 和 `action`。
 
-迁移方式：每个合约先以固定旧提交建立原始快照，再按小步提交改造成 BSC 版本。旧代码来源：`LOVE20TKM/group-chat`（提交 `ce21ea8`）、`LOVE20TKM/group`（提交 `2eb6d6c`；其 `GroupDelegate` 已确认移除、不再迁移），见 [repositories.md](https://github.com/LOVE20BSC/matt-gov/blob/main/docs/repositories.md#旧代码基线)。
+## 文档入口
+
+| 目标 | 权威入口 |
+| --- | --- |
+| 面向社区的协议规则与术语 | [LOVE20 协议文档](https://github.com/LOVE20BSC/docs/blob/main/index.md) · [正式术语表](https://github.com/LOVE20BSC/docs/blob/main/GLOSSARY.md) |
+| Group Chat 合约的预期行为与验收 | [Group Chat 开发规格](docs/specs/README.md) · [跨仓验收标准](https://github.com/LOVE20BSC/matt-gov/blob/main/docs/acceptance.md) |
+| 合约工程、接口、事件与错误规范 | [合约开发规范](https://github.com/LOVE20BSC/matt-gov/blob/main/docs/dev-standards.md) · [事件规范](https://github.com/LOVE20BSC/matt-gov/blob/main/docs/event-standards.md) · [错误规范](https://github.com/LOVE20BSC/matt-gov/blob/main/docs/error-standards.md) |
+| 本仓实现、接口、测试与部署 | `src/`、`test/`、[`script/deploy/README.md`](script/deploy/README.md)；本仓自有 ABI 以 `src/interfaces/` 为准 |
+
+`lib/action/docs/` 和 `lib/action/lib/core/docs/` 中出现的 Action、Core 文档随各自 Git 子模块固定版本提供，属于依赖快照。权威维护位置分别是 [`action/docs/`](https://github.com/LOVE20BSC/action/tree/main/docs) 与 [`core/docs/`](https://github.com/LOVE20BSC/core/tree/main/docs)；更新依赖文档时升级相应子模块指针。
 
 ## 依赖
 
@@ -18,7 +27,7 @@ Group Chat 负责公开链上群聊业务（`GroupChat`、`GroupAdmin`、`GroupM
 ## 当前状态
 
 - 已交付 12 个部署合约（`GroupChat` / `GroupAdmin` / `GroupMember` / `GroupChatBanList` / 两个 ban 与 scope 源 / 四个 Manager）、14 个测试套件、部署脚本与事件工具链；编译基线为 Solidity `0.8.37`、Foundry `1.8.1`、`evm_version = "osaka"`，不使用 `via_ir`。
-- 迁移范围见 [group-chat 规格](https://github.com/LOVE20BSC/matt-gov/blob/main/docs/specs/group-chat/README.md)，差异见 [CHANGES-group-chat.md](https://github.com/LOVE20BSC/matt-gov/blob/main/docs/specs/CHANGES-group-chat.md)。
+- 当前行为与验收见[本仓 Group Chat 开发规格](docs/specs/README.md)；实现、接口、测试和部署入口以本仓为准。
 
 ## 构建与测试
 

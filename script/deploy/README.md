@@ -95,9 +95,9 @@ python3 script/network/sync-anvil-addresses.py --check  # 只读比对，不连�
 生成器要求导出的 `network` / `chainId` 为 `anvil31337_dev` / `31337`，并按固定的键集与键序渲染：
 Core 8 键；Action 11 键，即 `LP_EXECUTOR_ADDRESS`、`GROUP_MANAGER_ADDRESS`、
 `GROUP_MEMBER_RELATION_ADDRESS`、`GROUP_ACTION_EXECUTOR_ADDRESS`、`GROUP_SERVICE_EXECUTOR_ADDRESS`
-与 6 个链接库键（含 `GROUP_SERVICE_PARTNERS_LIBRARY_ADDRESS`，不再有 `GROUP_SERVICE_RECIPIENTS_*`）；
+与 6 个链接库键（含 `GROUP_SERVICE_PARTNERS_LIBRARY_ADDRESS`）。
 group-chat 12 键，其中链群行动 Manager 使用 `GROUP_ACTION_MAIN_MANAGER_ADDRESS` 与
-`GROUP_ACTION_GOV_MANAGER_ADDRESS`（不再有 `TOKEN_ACTION_*`）。导出缺少任一必需键时生成器直接报错，
+`GROUP_ACTION_GOV_MANAGER_ADDRESS`。导出缺少任一必需键时生成器直接报错，
 不会写出任何文件。
 
 单独部署 group-chat 时，必须从同一链上已部署的 core 与 action 网络目录重新复制匹配的完整文件，
