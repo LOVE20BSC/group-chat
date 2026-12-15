@@ -14,10 +14,10 @@
 | 链群行动主群（`am`） | 当前参与 | `joinInfo` 的 `groupId`、`ownAmount` 或 `providerAmount` 任一非零即满足参与分支。覆盖仅使用 Provider 额度、清空参与、加入轮未开放。见 `TypedManagers.t.sol` 的 `testT113A`、`testT113E`、`testT113G` |
 | 链群行动主群（`am`）与治理群（`ag`） | 近期投票 | 覆盖最近 `RECENT_ROUNDS` 轮的边界、Round 1 和投票窗口过期。`testT113H` 核对两个 Manager 的窗口边界，`RECENT_ROUNDS > 0` 由部署检查保证 |
 | 链群行动治理群（`ag`） | 参与资格隔离 | 仅当前参与、不含近期投票时不得发言；参与状态不构成 `ag` 资格 |
-| owner 管理型链群 | 成员名单与 GroupAction 归属 | 仅名单型只查成员；组合源在名单命中或具体 Executor 的当前归属命中时通过；最后一个 GroupAction 关系退出后才失去归属分支 |
+| 链群主管理型链群 | 成员名单与链群行动当前参与 | 仅名单型只查成员；组合源在名单命中或具体执行器的当前参与记录命中时通过；退出该链群的全部行动后失去当前参与分支，首次归属不单独提供资格 |
 | 黑名单 | 权重与阈值结算 | 人工名单和治理票独立。测试 `10` 倍、`0.3%` 配置的严格倍率与阈值边界。覆盖新增、改票、撤票、同值刷新重判阈值、权重归零及已结算视图。见 [`GovVotedBanSource.t.sol`](../../test/GovVotedBanSource.t.sol) 的 `testT130B`、`testT131`、`testT131C`、`testT133`、`testT134B` 等场景 |
 | 黑名单权重 | 两类权重来源 | 两个社区 Manager 使用成员当前治理权，两个行动 Manager 使用成员当前治理轮投给对应行动的实际票数，四者分母均为当前轮社区总治理权。仅有历史轮投票的成员可满足近期投票资格，当前轮的封禁票权重仍为零。由 `GovVotedBanSource.t.sol` 的 `testT134`、`testT134C` 与 `TypedManagers.t.sol` 的 `testT110`、`testT111` 验证 |
-| 群聊边界 | GroupService 角色 | 服务奖励领取身份不单独产生群聊参与资格 |
+| 群聊边界 | 链群服务角色 | 服务激励铸造身份不单独产生群聊参与资格 |
 | Manager | 激活、付款、NFT 持有 | 调用者支付，Manager 持有；失败整笔回滚；付款者不能取得管理权。重复激活同一 token/action 回 `AlreadyManaged(existingGroupId)`，由 `testT110_tokenMainManagerStoresTokenAndCombinesEligibility` 与 `testT112_groupActionChatManagerStoresParamsAndUsesRecentVotes` 的末段断言 |
 | Manager | 分页与映射 | Token/action 分页返回窗口和真实总数，正反向映射一致，批量映射保留缺失项零值，一个 Manager 可管理多个 Chat |
 | Manager | 名称 | `tm` / `tg` / `am` / `ag` 类型码、含 payload 的四位 hex 后缀、超长 payload 回退和最小名称空间均符合 [名称规则](06-manager.md#激活与付款)。八个候选名均已占用时回滚 `ManagerGroupNameUnavailable` |

@@ -2,7 +2,7 @@
 
 ## 内置 Manager
 
-群聊提供四个内置 Manager 和 owner 管理型链群。业务身份统一使用 `memberId`，下表的 scope 资格在查询时实时计算。实际发言须同时满足发言入口的校验和规则槽位约束。见 [发言](03-posting.md) 与 [规则槽位](02-rules.md)。
+群聊提供四个内置 Manager 和链群主管理型链群。业务身份统一使用 `memberId`，下表的 scope 资格在查询时实时计算。实际发言须同时满足发言入口的校验和规则槽位约束。见 [发言](03-posting.md) 与 [规则槽位](02-rules.md)。
 
 | Chat 类型 | Manager | 资格 |
 | --- | --- | --- |
@@ -10,7 +10,7 @@
 | 代币治理群 | `TokenGovManager`（`tg`） | 成员在该社区的当前治理权大于零 |
 | 链群行动主群 | `GroupActionMainManager`（`am`） | 最近 `RECENT_ROUNDS` 轮给该行动投过票，或当前参与该 GroupAction |
 | 链群行动治理群 | `GroupActionGovManager`（`ag`） | 最近 `RECENT_ROUNDS` 轮给该行动投过票 |
-| owner 管理型链群 | 无 Manager | 由链群 owner 配置的 `scopeSource` 决定，零地址为开放，可选择成员名单或成员名单与具体 GroupAction 归属的组合 |
+| 链群主管理型链群 | 无 Manager | 由链群主配置的 `scopeSource` 决定，零地址为开放，可选择成员名单或成员名单与具体链群行动执行器当前参与记录的组合 |
 
 社区治理群与社区主群的治理权均由 `Stake.govPower(tokenAddress, currentPhase(), memberId)` 读取。社区主群还允许持币余额大于零的成员通过 scope。
 
@@ -18,19 +18,19 @@
 
 两个行动 Manager 的资格都限于其自身绑定的 GroupAction Executor 与已激活行动。每个行动可分别在 `am` 与 `ag` 中激活。具体激活条件见 [GroupAction Manager 绑定](06-manager.md#groupaction-manager-绑定)。
 
-行动主群的当前参与分支在 `currentPhase() >= 2` 后读取绑定 Executor 的 `currentJoinRound()`，并查询该加入轮的 `joinInfo(tokenAddress, round, actionId, memberId)`。`groupId`、`ownAmount` 或 `providerAmount` 任一非零即满足。仅使用 Provider 额度的成员也符合参与资格。加入轮尚未开放时，当前参与分支返回 false。行动主群仍可凭近期投票满足 scope，行动治理群的 scope 始终只判断近期投票。对应实现见 [`GroupActionMainManager.sol`](../../src/managers/GroupActionMainManager.sol) 与 [`GroupActionGovManager.sol`](../../src/managers/GroupActionGovManager.sol)。
+行动主群的当前参与分支在 `currentPhase() >= 2` 后读取绑定 Executor 的 `currentJoinRound()`，并查询该加入轮的 `joinInfo(tokenAddress, round, actionId, memberId)`。`groupId`、`ownAmount` 或 `providerAmount` 任一非零即满足。仅使用资助额度的成员也符合参与资格。加入轮尚未开放时，当前参与分支返回 false。行动主群仍可凭近期投票满足 scope，行动治理群的 scope 始终只判断近期投票。对应实现见 [`GroupActionMainManager.sol`](../../src/managers/GroupActionMainManager.sol) 与 [`GroupActionGovManager.sol`](../../src/managers/GroupActionGovManager.sol)。
 
 部署要求 `RECENT_ROUNDS > 0`。已开始治理轮时，两个行动 Manager 都从其 `VOTE_ADDRESS` 对应的 `currentRound()` 起，向前逐轮读取 `voteAmountByMemberIdByProposalId`，最多检查 `RECENT_ROUNDS` 轮并在 Round 1 停止。任一轮对该行动的实际票数为正即可满足近期投票资格。黑名单权重的取值窗口见本页 [黑名单](#黑名单)。
 
-## owner 管理型链群
+## 链群主管理型链群
 
-`GroupMemberScope` 只检查成员名单。`GroupJoinScopeSource` 同时绑定 `GroupMember` 与具体 `GroupActionExecutor`，成员名单命中或 `IGroupActionIndexes.isGroupMember(groupId, memberId)` 命中任一即可。最后一个 GroupAction 归属退出后，归属分支才返回 false。
+`GroupMemberScope` 只检查成员名单。`GroupJoinScopeSource` 同时绑定 `GroupMember` 与具体 `GroupActionExecutor`，成员名单命中或 `IGroupActionIndexes.isGroupMember(groupId, memberId)` 命中任一即可。成员退出该执行器中与该链群相关的全部行动后，当前参与分支才返回 false。首次归属仍可保留，但不能单独提供这项资格。
 
-GroupService Proposal 的 owner、验证者、合伙人和 Provider 等服务奖励领取角色本身不产生群聊资格。成员须按所在 Chat 的 scope 规则满足相应发言资格。
+链群服务的链群主、公共验证者、合伙人和代币提供者等激励角色本身不产生群聊资格。成员须按所在 Chat 的 scope 规则满足相应发言资格。
 
 ## 黑名单
 
-人工黑名单由链群 owner 或有效管理员维护。治理黑名单由 `GovVotedBanSource` 按成员身份的权重和支持方向结算。两种名单独立存储，目标 `targetSenderId` 只要求非零。人工名单及其 operator 状态、治理封禁票及已结算名单均跨 NFT 转移保留。
+人工黑名单由链群主或有效管理员维护。治理黑名单由 `GovVotedBanSource` 按成员身份的权重和支持方向结算。两种名单独立存储，目标 `targetSenderId` 只要求非零。人工名单及其 operator 状态、治理封禁票及已结算名单均跨 NFT 转移保留。
 
 四个 Manager 都实现 `IBanVoteWeightSource`：
 
