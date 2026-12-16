@@ -80,12 +80,12 @@ contract TestBase {
         (, total) = target.messages(groupId, 0, 0, false);
     }
 
-    function messagesByRoundTotal(IGroupChat target, uint256 groupId, uint256 round)
+    function messagesByPhaseTotal(IGroupChat target, uint256 groupId, uint256 phase)
         internal
         view
         returns (uint256 total)
     {
-        (, total) = target.messagesByRound(groupId, round, 0, 0, false);
+        (, total) = target.messagesByPhase(groupId, phase, 0, 0, false);
     }
 
     function messagesBySenderIdTotal(IGroupChat target, uint256 groupId, uint256 senderId)
@@ -116,8 +116,8 @@ contract TestBase {
         (, total) = target.groupIds(0, 0, false);
     }
 
-    function roundsTotal(IGroupChat target, uint256 groupId) internal view returns (uint256 total) {
-        (, total) = target.rounds(groupId, 0, 0, false);
+    function phasesTotal(IGroupChat target, uint256 groupId) internal view returns (uint256 total) {
+        (, total) = target.phases(groupId, 0, 0, false);
     }
 
     function memberIdsTotal(IGroupMember target, uint256 groupId) internal view returns (uint256 total) {
@@ -163,15 +163,15 @@ contract TestBase {
         (list, ) = target.messages(groupId, offset, limit, reverse);
     }
 
-    function messagesByRoundOf(
+    function messagesByPhaseOf(
         IGroupChat target,
         uint256 groupId,
-        uint256 round,
+        uint256 phase,
         uint256 offset,
         uint256 limit,
         bool reverse
     ) internal view returns (IGroupChat.Message[] memory list) {
-        (list, ) = target.messagesByRound(groupId, round, offset, limit, reverse);
+        (list, ) = target.messagesByPhase(groupId, phase, offset, limit, reverse);
     }
 
     function messagesBySenderIdOf(
@@ -254,12 +254,12 @@ contract TestBase {
         (list, ) = target.groupIds(offset, limit, reverse);
     }
 
-    function roundsOf(IGroupChat target, uint256 groupId, uint256 offset, uint256 limit, bool reverse)
+    function phasesOf(IGroupChat target, uint256 groupId, uint256 offset, uint256 limit, bool reverse)
         internal
         view
-        returns (IGroupChat.RoundSpan[] memory list)
+        returns (IGroupChat.PhaseSpan[] memory list)
     {
-        (list, ) = target.rounds(groupId, offset, limit, reverse);
+        (list, ) = target.phases(groupId, offset, limit, reverse);
     }
 
     function memberIdsOf(IGroupMember target, uint256 groupId, uint256 offset, uint256 limit, bool reverse)

@@ -549,19 +549,19 @@ for manager in GROUP_ACTION_MAIN_MANAGER GROUP_ACTION_GOV_MANAGER; do
 done
 echo ""
 
-echo "Verifying the round source..."
-actual_round=$(cast_call "$GROUP_CHAT_ADDRESS" "currentRound()(uint256)" 2>/dev/null || echo "")
-if [ -n "$actual_round" ]; then
-    echo -e "${GREEN}✓${NC} GroupChat: currentRound ($actual_round)"
-    phase_round=$(cast_call "$PHASE_ADDRESS" "currentPhase()(uint256)" 2>/dev/null || echo "")
-    if [ -n "$phase_round" ]; then
-        check_equal "GroupChat: currentRound matches Phase" "$phase_round" "$actual_round" || ((failed_checks += 1))
+echo "Verifying the phase source..."
+actual_phase=$(cast_call "$GROUP_CHAT_ADDRESS" "currentPhase()(uint256)" 2>/dev/null || echo "")
+if [ -n "$actual_phase" ]; then
+    echo -e "${GREEN}✓${NC} GroupChat: currentPhase ($actual_phase)"
+    chain_phase=$(cast_call "$PHASE_ADDRESS" "currentPhase()(uint256)" 2>/dev/null || echo "")
+    if [ -n "$chain_phase" ]; then
+        check_equal "GroupChat: currentPhase matches Phase" "$chain_phase" "$actual_phase" || ((failed_checks += 1))
     else
-        echo -e "${RED}✗${NC} Phase: currentPhase unavailable; cannot prove round alignment"
+        echo -e "${RED}✗${NC} Phase: currentPhase unavailable; cannot prove phase alignment"
         ((failed_checks += 1))
     fi
 else
-    echo -e "${RED}✗${NC} GroupChat: currentRound reverted; the current block is before the Phase origin"
+    echo -e "${RED}✗${NC} GroupChat: currentPhase reverted; the current block is before the Phase origin"
     ((failed_checks += 1))
 fi
 

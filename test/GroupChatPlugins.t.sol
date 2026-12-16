@@ -413,7 +413,7 @@ contract GroupChatPluginsTest is GroupChatFixture {
         chat.activateChat(groupId, address(0), address(0), address(0), address(afterPlugin));
 
         vm.roll(originBlocks);
-        // A priming post keeps `messageId` (2) apart from `groupId` (1) and `round` (1).
+        // A priming post keeps `messageId` (2) apart from `groupId` (1) and `phase` (1).
         vm.prank(senderOwner);
         _post(groupId, senderId, "prime");
         vm.recordLogs();
@@ -433,10 +433,10 @@ contract GroupChatPluginsTest is GroupChatFixture {
         assertEq(logs[1].topics[1], bytes32(groupId));
         assertEq(logs[1].topics[2], bytes32(uint256(2)));
         assertEq(logs[1].topics[3], bytes32(uint256(uint160(address(afterPlugin)))));
-        assertEq(_decodeFailAfterPostPluginRound(logs[1].data), 1);
+        assertEq(_decodeFailAfterPostPluginPhase(logs[1].data), 1);
         (
             address sender,
-            uint256 round,
+            uint256 phase,
             uint256 quotedMessageId,
             bool hasQuote,
             bool mentionAll,
@@ -444,7 +444,7 @@ contract GroupChatPluginsTest is GroupChatFixture {
             string memory content
         ) = _decodeMessagePostedData(logs[0].data);
         assertEq(sender, senderOwner);
-        assertEq(round, 1);
+        assertEq(phase, 1);
         assertEq(content, "ok");
         assertTrue(!hasQuote);
         assertTrue(!mentionAll);
@@ -504,9 +504,9 @@ contract GroupChatPluginsTest is GroupChatFixture {
         assertEq(logs[1].topics[1], bytes32(groupId));
         assertEq(logs[1].topics[2], bytes32(uint256(2)));
         assertEq(logs[1].topics[3], bytes32(uint256(uint160(address(afterPlugin)))));
-        (uint256 round, , , bytes4 errorSelector) =
+        (uint256 phase, , , bytes4 errorSelector) =
             abi.decode(logs[1].data, (uint256, bytes32, uint256, bytes4));
-        assertEq(round, 1);
+        assertEq(phase, 1);
         assertEq(errorSelector, IGroupChatErrors.Reentrant.selector);
     }
 
@@ -535,7 +535,7 @@ contract GroupChatPluginsTest is GroupChatFixture {
         assertEq(logs[1].topics[1], bytes32(groupId));
         assertEq(logs[1].topics[2], bytes32(uint256(1)));
         assertEq(logs[1].topics[3], bytes32(uint256(uint160(address(afterPlugin)))));
-        assertEq(_decodeFailAfterPostPluginRound(logs[1].data), 1);
+        assertEq(_decodeFailAfterPostPluginPhase(logs[1].data), 1);
     }
 
     function testT076B_shortRevertDataClearsErrorSelector() public {

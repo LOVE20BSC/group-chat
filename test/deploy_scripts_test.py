@@ -188,7 +188,6 @@ def check_ok_call_values(data):
         "BAN_THRESHOLD_RATIO()(uint256)": GROUP_CHAT_PARAMS["GROUP_CHAT_BAN_THRESHOLD_RATIO"],
         "PRECISION()(uint256)": "1000000000000000000",
         "isGroupMember(uint256,uint256)(bool)": "false",
-        "currentRound()(uint256)": "1",
         "currentPhase()(uint256)": "1",
     }
 

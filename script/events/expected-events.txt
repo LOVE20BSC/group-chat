@@ -1,19 +1,19 @@
-# Events registered by the spec: matt-gov/docs/specs/group-chat/07-events-errors.md.
+# Event compatibility manifest for declarations in src/interfaces/.
 # The checker requires the ABI to match every line here (names, types, indexed positions), and
 # --update cannot drop or change an entry: such a change has to edit this file on purpose.
-# Adding an event means registering it in the spec first, then updating this file,
+# Adding an event means declaring it in the interfaces first, then updating this file,
 # event-families.txt and events-baseline.txt.
 AdminChanged(groupId:uint256 indexed,adminId:uint256 indexed,operatorId:uint256,operator:address indexed,listed:bool)
 AdminSenderBanChanged(groupId:uint256 indexed,targetSenderId:uint256 indexed,operatorId:uint256,operator:address indexed,listed:bool)
 AfterPostPluginChanged(groupId:uint256 indexed,pluginAddress:address indexed,operatorId:uint256 indexed,operator:address,prevPluginAddress:address)
-AfterPostPluginFailed(groupId:uint256 indexed,messageId:uint256 indexed,round:uint256,pluginAddress:address indexed,errorHash:bytes32,errorLength:uint256,errorSelector:bytes4)
+AfterPostPluginFailed(groupId:uint256 indexed,messageId:uint256 indexed,phase:uint256,pluginAddress:address indexed,errorHash:bytes32,errorLength:uint256,errorSelector:bytes4)
 BanSourceChanged(groupId:uint256 indexed,sourceAddress:address indexed,operatorId:uint256 indexed,operator:address,prevSourceAddress:address)
 BeforePostPluginChanged(groupId:uint256 indexed,pluginAddress:address indexed,operatorId:uint256 indexed,operator:address,prevPluginAddress:address)
 GovSenderBanChanged(groupId:uint256 indexed,targetSenderId:uint256 indexed,listed:bool,totalVoteWeight:uint256,supportWeight:uint256,opposeWeight:uint256)
 GroupChatActivated(groupId:uint256 indexed,ownerId:uint256 indexed,owner:address indexed,postingAllowed:bool,scopeSource:address,banSource:address,beforePostPlugin:address,afterPostPlugin:address)
 GroupActionChatActivated(tokenAddress:address indexed,actionId:uint256 indexed,groupId:uint256 indexed,operator:address)
 MemberStatusChanged(groupId:uint256 indexed,memberId:uint256 indexed,operatorId:uint256,operator:address indexed,listed:bool)
-MessagePosted(groupId:uint256 indexed,messageId:uint256 indexed,senderId:uint256 indexed,sender:address,round:uint256,quotedMessageId:uint256,hasQuote:bool,mentionAll:bool,mentionedSenderCount:uint256,content:string)
+MessagePosted(groupId:uint256 indexed,messageId:uint256 indexed,senderId:uint256 indexed,sender:address,phase:uint256,quotedMessageId:uint256,hasQuote:bool,mentionAll:bool,mentionedSenderCount:uint256,content:string)
 PostingAllowedChanged(groupId:uint256 indexed,operatorId:uint256 indexed,operator:address indexed,postingAllowed:bool)
 ScopeSourceChanged(groupId:uint256 indexed,sourceAddress:address indexed,operatorId:uint256 indexed,operator:address,prevSourceAddress:address)
 SenderBanVoteCast(groupId:uint256 indexed,targetSenderId:uint256 indexed,voterId:uint256 indexed,supportBan:bool,settledWeight:uint256,supportWeight:uint256,opposeWeight:uint256)

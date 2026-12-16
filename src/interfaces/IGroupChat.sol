@@ -8,9 +8,9 @@ interface IGroupChatErrors {
     error ChatAlreadyActivated(uint256 groupId);
     error ChatNotActivated(uint256 groupId);
     error PostingNotAllowed(uint256 groupId);
-    error RoundNotStarted(
-        uint256 requiredRound,
-        uint256 currentRound
+    error PhaseNotStarted(
+        uint256 requiredPhase,
+        uint256 currentPhase
     );
     error NotGroupOwner(uint256 groupId);
     error NotGroupOperator(
@@ -117,7 +117,7 @@ interface IGroupChatEvents {
         uint256 indexed messageId,
         uint256 indexed senderId,
         address sender,
-        uint256 round,
+        uint256 phase,
         uint256 quotedMessageId,
         bool hasQuote,
         bool mentionAll,
@@ -134,7 +134,7 @@ interface IGroupChatEvents {
     event AfterPostPluginFailed(
         uint256 indexed groupId,
         uint256 indexed messageId,
-        uint256 round,
+        uint256 phase,
         address indexed pluginAddress,
         bytes32 errorHash,
         uint256 errorLength,
@@ -173,7 +173,7 @@ interface IGroupChat is IGroupChatErrors, IGroupChatEvents {
         uint256 groupId;
         uint256 senderId;
         address senderAddress;
-        uint256 round;
+        uint256 phase;
         uint256 messageId;
         string content;
         uint256 blockNumber;
@@ -183,8 +183,8 @@ interface IGroupChat is IGroupChatErrors, IGroupChatEvents {
         uint256 quotedMessageId;
     }
 
-    struct RoundSpan {
-        uint256 round;
+    struct PhaseSpan {
+        uint256 phase;
         uint256 startMessageId;
         uint256 endMessageId;
         uint256 messageCount;
@@ -253,7 +253,7 @@ interface IGroupChat is IGroupChatErrors, IGroupChatEvents {
 
     function message(uint256 groupId, uint256 messageId) external view returns (Message memory storedMessage);
 
-    function messagesByRound(uint256 groupId, uint256 round, uint256 offset, uint256 limit, bool reverse)
+    function messagesByPhase(uint256 groupId, uint256 phase, uint256 offset, uint256 limit, bool reverse)
         external
         view
         returns (Message[] memory messageList, uint256 totalCount);
@@ -310,17 +310,17 @@ interface IGroupChat is IGroupChatErrors, IGroupChatEvents {
         view
         returns (uint256[] memory groupIdList, uint256 totalCount);
 
-    function currentRound() external view returns (uint256);
+    function currentPhase() external view returns (uint256);
 
-    function rounds(uint256 groupId, uint256 offset, uint256 limit, bool reverse)
+    function phases(uint256 groupId, uint256 offset, uint256 limit, bool reverse)
         external
         view
-        returns (RoundSpan[] memory roundList, uint256 totalCount);
+        returns (PhaseSpan[] memory phaseList, uint256 totalCount);
 
-    function roundInfo(uint256 groupId, uint256 round) external view returns (RoundSpan memory roundSpan);
+    function phaseInfo(uint256 groupId, uint256 phase) external view returns (PhaseSpan memory phaseSpan);
 
-    function roundInfosByRounds(uint256 groupId, uint256[] calldata requestedRounds)
+    function phaseInfosByPhases(uint256 groupId, uint256[] calldata requestedPhases)
         external
         view
-        returns (RoundSpan[] memory);
+        returns (PhaseSpan[] memory);
 }

@@ -111,7 +111,7 @@ abstract contract GroupChatFixture is TestBase {
         pure
         returns (
             address sender,
-            uint256 round,
+            uint256 messagePhase,
             uint256 quotedMessageId,
             bool hasQuote,
             bool mentionAll,
@@ -122,7 +122,7 @@ abstract contract GroupChatFixture is TestBase {
         return abi.decode(data, (address, uint256, uint256, bool, bool, uint256, string));
     }
 
-    function _decodeFailAfterPostPluginRound(bytes memory data) internal pure returns (uint256 round) {
-        (round,,,) = abi.decode(data, (uint256, bytes32, uint256, bytes4));
+    function _decodeFailAfterPostPluginPhase(bytes memory data) internal pure returns (uint256 messagePhase) {
+        (messagePhase,,,) = abi.decode(data, (uint256, bytes32, uint256, bytes4));
     }
 }

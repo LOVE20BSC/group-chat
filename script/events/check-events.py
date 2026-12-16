@@ -34,12 +34,13 @@ REPO = EVENTS_DIR.parent.parent
 # Family slot rules from matt-gov/docs/event-standards.md §6.1, this repo's families only.
 #   root: allowed first field names; empty means the emitter itself is the root key.
 #   round_after: `round` must follow at least one of these fields when present.
+#   phase_after: `phase` must follow at least one of these fields when present.
 FAMILIES = {
-    "gc.management": {"root": ("groupId",), "round_after": ()},
-    "gc.ban-vote": {"root": ("groupId",), "round_after": ()},
-    "gc.message": {"root": ("groupId",), "round_after": ("sender",)},
-    "gc.plugin": {"root": ("groupId",), "round_after": ("messageId",)},
-    "gc.link": {"root": ("tokenAddress",), "round_after": ()},
+    "gc.management": {"root": ("groupId",), "round_after": (), "phase_after": ()},
+    "gc.ban-vote": {"root": ("groupId",), "round_after": (), "phase_after": ()},
+    "gc.message": {"root": ("groupId",), "round_after": (), "phase_after": ("sender",)},
+    "gc.plugin": {"root": ("groupId",), "round_after": (), "phase_after": ("messageId",)},
+    "gc.link": {"root": ("tokenAddress",), "round_after": (), "phase_after": ()},
 }
 
 # Standard token events inherited from OZ are outside the spec (see §9) and carry no family.
@@ -167,7 +168,7 @@ def load_families():
 
 
 def load_expected():
-    """Events registered by the spec (`07-events-errors.md`, the current event set).
+    """Event compatibility manifest for declarations in src/interfaces/.
 
     Unlike the baseline, which `--update` regenerates from the ABI, this list is hand-maintained,
     so dropping an event, an `indexed` marker or a field cannot be laundered through `--update`.
@@ -241,11 +242,12 @@ def check_families(events):
         roots = rule["root"]
         if roots and (not params or params[0] not in roots):
             problems.append(f"{name}: first field {params[0] if params else '<none>'} not in {roots}")
-        if "round" in params:
-            index = params.index("round")
-            anchors = [params.index(a) for a in rule["round_after"] if a in params]
-            if anchors and index < max(anchors):
-                problems.append(f"{name}: round before {params[max(anchors)]}")
+        for field, anchor_rule in (("round", "round_after"), ("phase", "phase_after")):
+            if field in params:
+                index = params.index(field)
+                anchors = [params.index(a) for a in rule.get(anchor_rule, ()) if a in params]
+                if anchors and index < max(anchors):
+                    problems.append(f"{name}: {field} before {params[max(anchors)]}")
     if problems:
         sys.exit("family slot violations:\n  " + "\n  ".join(problems))
     return len(names)

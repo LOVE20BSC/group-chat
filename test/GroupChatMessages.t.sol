@@ -23,7 +23,7 @@ contract GroupChatMessagesTest is GroupChatFixture {
         assertEq(result[0].groupId, groupId);
         assertEq(result[0].senderId, senderId);
         assertEq(result[0].senderAddress, senderOwner);
-        assertEq(result[0].round, 1);
+        assertEq(result[0].phase, 1);
         assertEq(result[0].messageId, 1);
         assertEq(result[0].content, "hello");
         assertEq(result[0].blockNumber, originBlocks);
@@ -93,7 +93,7 @@ contract GroupChatMessagesTest is GroupChatFixture {
         futureChat.activateChat(groupId, address(0), address(0), address(0), address(0));
 
         vm.prank(senderOwner);
-        vm.expectRevert(abi.encodeWithSelector(IGroupChatErrors.RoundNotStarted.selector, 1, 0));
+        vm.expectRevert(abi.encodeWithSelector(IGroupChatErrors.PhaseNotStarted.selector, 1, 0));
         futureChat.post(groupId, senderId, "early", _emptyMentionedSenderIds(), false, 0);
     }
 
@@ -127,7 +127,7 @@ contract GroupChatMessagesTest is GroupChatFixture {
         assertEq(logs[0].topics[3], bytes32(senderId));
         (
             address postedSender,
-            uint256 postedRound,
+            uint256 postedPhase,
             uint256 postedQuotedMessageId,
             bool postedHasQuote,
             bool postedMentionAll,
@@ -135,7 +135,7 @@ contract GroupChatMessagesTest is GroupChatFixture {
             string memory postedContent
         ) = _decodeMessagePostedData(logs[0].data);
         assertEq(postedSender, senderOwner);
-        assertEq(postedRound, 1);
+        assertEq(postedPhase, 1);
         assertEq(postedContent, "hello @two");
         assertEq(postedQuotedMessageId, 0);
         assertTrue(!postedHasQuote);
@@ -275,7 +275,7 @@ contract GroupChatMessagesTest is GroupChatFixture {
         _postWithMentionedSenderIds(groupId, adminId, "@all-old-owner", _emptyMentionedSenderIds(), true);
     }
 
-    function testT050_roundInfoAcrossRounds() public {
+    function testT050_phaseInfoAcrossPhases() public {
         _activateEmpty();
 
         vm.roll(originBlocks);
@@ -288,80 +288,80 @@ contract GroupChatMessagesTest is GroupChatFixture {
         vm.prank(senderOwner);
         _post(groupId, senderId, "r1-0");
 
-        assertEq(roundsTotal(chat, groupId), 2);
+        assertEq(phasesTotal(chat, groupId), 2);
 
-        IGroupChat.RoundSpan memory round0 = chat.roundInfo(groupId, 1);
-        assertEq(round0.round, 1);
-        assertEq(round0.startMessageId, 1);
-        assertEq(round0.endMessageId, 2);
-        assertEq(round0.messageCount, 2);
+        IGroupChat.PhaseSpan memory phase0 = chat.phaseInfo(groupId, 1);
+        assertEq(phase0.phase, 1);
+        assertEq(phase0.startMessageId, 1);
+        assertEq(phase0.endMessageId, 2);
+        assertEq(phase0.messageCount, 2);
 
-        IGroupChat.RoundSpan memory round1 = chat.roundInfo(groupId, 2);
-        assertEq(round1.round, 2);
-        assertEq(round1.startMessageId, 3);
-        assertEq(round1.endMessageId, 3);
-        assertEq(round1.messageCount, 1);
+        IGroupChat.PhaseSpan memory phase1 = chat.phaseInfo(groupId, 2);
+        assertEq(phase1.phase, 2);
+        assertEq(phase1.startMessageId, 3);
+        assertEq(phase1.endMessageId, 3);
+        assertEq(phase1.messageCount, 1);
 
-        uint256[] memory rounds = new uint256[](3);
-        rounds[0] = 2;
-        rounds[1] = 99;
-        rounds[2] = 1;
+        uint256[] memory phases = new uint256[](3);
+        phases[0] = 2;
+        phases[1] = 99;
+        phases[2] = 1;
 
-        IGroupChat.RoundSpan[] memory batch = chat.roundInfosByRounds(groupId, rounds);
+        IGroupChat.PhaseSpan[] memory batch = chat.phaseInfosByPhases(groupId, phases);
         assertEq(batch.length, 3);
-        assertEq(batch[0].round, 2);
+        assertEq(batch[0].phase, 2);
         assertEq(batch[0].startMessageId, 3);
         assertEq(batch[0].endMessageId, 3);
         assertEq(batch[0].messageCount, 1);
-        assertEq(batch[1].round, 99);
+        assertEq(batch[1].phase, 99);
         assertEq(batch[1].startMessageId, 0);
         assertEq(batch[1].endMessageId, 0);
         assertEq(batch[1].messageCount, 0);
-        assertEq(batch[2].round, 1);
+        assertEq(batch[2].phase, 1);
         assertEq(batch[2].startMessageId, 1);
         assertEq(batch[2].endMessageId, 2);
         assertEq(batch[2].messageCount, 2);
     }
 
-    function testT050B_messageRoundIsFrozenWhenPhaseIsRecalibrated() public {
+    function testT050B_messagePhaseIsFrozenWhenPhaseIsRecalibrated() public {
         _activateEmpty();
 
         vm.roll(originBlocks);
         vm.prank(senderOwner);
-        _post(groupId, senderId, "round-1");
+        _post(groupId, senderId, "phase-1");
 
         vm.roll(originBlocks + phaseBlocks);
         vm.prank(senderOwner);
-        _post(groupId, senderId, "round-2");
-        assertEq(chat.currentRound(), 2);
+        _post(groupId, senderId, "phase-2");
+        assertEq(chat.currentPhase(), 2);
 
         phase.setPhase(originBlocks, phaseBlocks / 2);
-        assertEq(chat.currentRound(), 3);
+        assertEq(chat.currentPhase(), 3);
 
         IGroupChat.Message memory second = chat.message(groupId, 2);
-        assertEq(second.round, 2);
-        assertEq(messagesByRoundTotal(chat, groupId, 2), 1);
-        assertEq(messagesByRoundTotal(chat, groupId, 3), 0);
-        assertEq(messagesByRoundOf(chat, groupId, 2, 0, 10, false)[0].messageId, 2);
+        assertEq(second.phase, 2);
+        assertEq(messagesByPhaseTotal(chat, groupId, 2), 1);
+        assertEq(messagesByPhaseTotal(chat, groupId, 3), 0);
+        assertEq(messagesByPhaseOf(chat, groupId, 2, 0, 10, false)[0].messageId, 2);
 
         vm.prank(senderOwner);
-        _post(groupId, senderId, "round-3");
+        _post(groupId, senderId, "phase-3");
 
-        assertEq(chat.message(groupId, 3).round, 3);
-        assertEq(chat.roundInfo(groupId, 2).messageCount, 1);
-        assertEq(chat.roundInfo(groupId, 3).messageCount, 1);
-        assertEq(roundsTotal(chat, groupId), 3);
+        assertEq(chat.message(groupId, 3).phase, 3);
+        assertEq(chat.phaseInfo(groupId, 2).messageCount, 1);
+        assertEq(chat.phaseInfo(groupId, 3).messageCount, 1);
+        assertEq(phasesTotal(chat, groupId), 3);
     }
 
-    function testT051T052T053T054T055_roundAndPaginationBoundaries() public {
+    function testT051T052T053T054T055_phaseAndPaginationBoundaries() public {
         _activateEmpty();
 
-        assertEq(messagesByRoundTotal(chat, groupId, 99), 0);
-        IGroupChat.RoundSpan memory emptyRound = chat.roundInfo(groupId, 99);
-        assertEq(emptyRound.round, 99);
-        assertEq(emptyRound.startMessageId, 0);
-        assertEq(emptyRound.endMessageId, 0);
-        assertEq(emptyRound.messageCount, 0);
+        assertEq(messagesByPhaseTotal(chat, groupId, 99), 0);
+        IGroupChat.PhaseSpan memory emptyPhase = chat.phaseInfo(groupId, 99);
+        assertEq(emptyPhase.phase, 99);
+        assertEq(emptyPhase.startMessageId, 0);
+        assertEq(emptyPhase.endMessageId, 0);
+        assertEq(emptyPhase.messageCount, 0);
 
         vm.roll(originBlocks);
         vm.prank(senderOwner);
@@ -389,49 +389,49 @@ contract GroupChatMessagesTest is GroupChatFixture {
         assertEq(messagesReverse[0].messageId, 4);
         assertEq(messagesReverse[1].messageId, 3);
 
-        IGroupChat.Message[] memory round0Reverse = messagesByRoundOf(chat, groupId, 1, 1, 2, true);
-        assertEq(round0Reverse.length, 2);
-        assertEq(round0Reverse[0].messageId, 2);
-        assertEq(round0Reverse[1].messageId, 1);
+        IGroupChat.Message[] memory phase0Reverse = messagesByPhaseOf(chat, groupId, 1, 1, 2, true);
+        assertEq(phase0Reverse.length, 2);
+        assertEq(phase0Reverse[0].messageId, 2);
+        assertEq(phase0Reverse[1].messageId, 1);
 
-        IGroupChat.RoundSpan[] memory roundsForward = roundsOf(chat, groupId, 1, 2, false);
-        assertEq(roundsForward.length, 2);
-        assertEq(roundsForward[0].round, 2);
-        assertEq(roundsForward[1].round, 3);
+        IGroupChat.PhaseSpan[] memory phasesForward = phasesOf(chat, groupId, 1, 2, false);
+        assertEq(phasesForward.length, 2);
+        assertEq(phasesForward[0].phase, 2);
+        assertEq(phasesForward[1].phase, 3);
 
-        IGroupChat.RoundSpan[] memory roundsReverse = roundsOf(chat, groupId, 1, 2, true);
-        assertEq(roundsReverse.length, 2);
-        assertEq(roundsReverse[0].round, 2);
-        assertEq(roundsReverse[1].round, 1);
+        IGroupChat.PhaseSpan[] memory phasesReverse = phasesOf(chat, groupId, 1, 2, true);
+        assertEq(phasesReverse.length, 2);
+        assertEq(phasesReverse[0].phase, 2);
+        assertEq(phasesReverse[1].phase, 1);
 
         (IGroupChat.Message[] memory outOfRange, uint256 outOfRangeTotal) = chat.messages(groupId, 99, 10, false);
         assertEq(outOfRange.length, 0);
         assertEq(outOfRangeTotal, 5);
 
-        (IGroupChat.Message[] memory roundOutOfRange, uint256 roundOutOfRangeTotal) =
-            chat.messagesByRound(groupId, 1, 99, 10, false);
-        assertEq(roundOutOfRange.length, 0);
-        assertEq(roundOutOfRangeTotal, 3);
+        (IGroupChat.Message[] memory phaseOutOfRange, uint256 phaseOutOfRangeTotal) =
+            chat.messagesByPhase(groupId, 1, 99, 10, false);
+        assertEq(phaseOutOfRange.length, 0);
+        assertEq(phaseOutOfRangeTotal, 3);
 
-        (IGroupChat.RoundSpan[] memory roundsOutOfRange, uint256 roundsOutOfRangeTotal) =
-            chat.rounds(groupId, 99, 10, false);
-        assertEq(roundsOutOfRange.length, 0);
-        assertEq(roundsOutOfRangeTotal, 3);
+        (IGroupChat.PhaseSpan[] memory phasesOutOfRange, uint256 phasesOutOfRangeTotal) =
+            chat.phases(groupId, 99, 10, false);
+        assertEq(phasesOutOfRange.length, 0);
+        assertEq(phasesOutOfRangeTotal, 3);
 
         (IGroupChat.Message[] memory messagesCountOnly, uint256 messagesCountOnlyTotal) =
             chat.messages(groupId, 0, 0, false);
         assertEq(messagesCountOnly.length, 0);
         assertEq(messagesCountOnlyTotal, 5);
 
-        (IGroupChat.Message[] memory roundCountOnly, uint256 roundCountOnlyTotal) =
-            chat.messagesByRound(groupId, 1, 0, 0, false);
-        assertEq(roundCountOnly.length, 0);
-        assertEq(roundCountOnlyTotal, 3);
+        (IGroupChat.Message[] memory phaseCountOnly, uint256 phaseCountOnlyTotal) =
+            chat.messagesByPhase(groupId, 1, 0, 0, false);
+        assertEq(phaseCountOnly.length, 0);
+        assertEq(phaseCountOnlyTotal, 3);
 
-        (IGroupChat.RoundSpan[] memory roundsCountOnly, uint256 roundsCountOnlyTotal) =
-            chat.rounds(groupId, 0, 0, false);
-        assertEq(roundsCountOnly.length, 0);
-        assertEq(roundsCountOnlyTotal, 3);
+        (IGroupChat.PhaseSpan[] memory phasesCountOnly, uint256 phasesCountOnlyTotal) =
+            chat.phases(groupId, 0, 0, false);
+        assertEq(phasesCountOnly.length, 0);
+        assertEq(phasesCountOnlyTotal, 3);
     }
 
     function testT060AndT062_messagesBySenderAndMessageIdsStayAligned() public {
@@ -533,7 +533,7 @@ contract GroupChatMessagesTest is GroupChatFixture {
         assertEq(logs[0].topics[3], bytes32(senderId));
         (
             address sender,
-            uint256 round,
+            uint256 phase,
             uint256 quotedMessageId,
             bool hasQuote,
             bool mentionAll,
@@ -541,7 +541,7 @@ contract GroupChatMessagesTest is GroupChatFixture {
             string memory content
         ) = _decodeMessagePostedData(logs[0].data);
         assertEq(sender, senderOwner);
-        assertEq(round, 1);
+        assertEq(phase, 1);
         assertEq(content, "signal");
         assertEq(quotedMessageId, 0);
         assertTrue(!hasQuote);

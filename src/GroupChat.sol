@@ -32,7 +32,7 @@ contract GroupChat is IGroupChat {
         address afterPostPlugin;
     }
 
-    struct RoundState {
+    struct PhaseState {
         uint256 startIndexPlusOne;
         uint256 endIndex;
     }
@@ -43,7 +43,7 @@ contract GroupChat is IGroupChat {
         string content;
         uint256 blockNumber;
         uint256 timestamp;
-        uint256 round;
+        uint256 phase;
         uint256[] mentionedSenderIds;
         bool mentionAll;
         uint256 quotedMessageId;
@@ -61,10 +61,10 @@ contract GroupChat is IGroupChat {
     mapping(uint256 => uint256[]) internal _mentionAllMessageIndexesByGroupId;
     // groupId => senderIds that posted at least once, in first-post order
     mapping(uint256 => uint256[]) internal _senderIdsByGroupId;
-    // groupId => round => span of messages in that round
-    mapping(uint256 => mapping(uint256 => RoundState)) internal _roundStateByGroupIdByRound;
-    // groupId => rounds that have at least one message, in first-message order
-    mapping(uint256 => uint256[]) internal _roundsByGroupId;
+    // groupId => phase => span of messages in that phase
+    mapping(uint256 => mapping(uint256 => PhaseState)) internal _phaseStateByGroupIdByPhase;
+    // groupId => phases that have at least one message, in first-message order
+    mapping(uint256 => uint256[]) internal _phasesByGroupId;
     // all activated groupIds, in activation order
     uint256[] internal _groupIds;
 
@@ -246,7 +246,7 @@ contract GroupChat is IGroupChat {
         }
         _checkQuotedMessageId(groupId, quotedMessageId);
 
-        uint256 round = currentRound();
+        uint256 phase = currentPhase();
         _checkPostSources(config, groupId, senderId);
         if (config.beforePostPlugin != address(0)) {
             IBeforePostPlugin(config.beforePostPlugin).beforePost(
@@ -255,14 +255,14 @@ contract GroupChat is IGroupChat {
         }
 
         uint256 messageIndex =
-            _storeMessage(groupId, senderId, content, mentionedSenderIds, mentionAll, quotedMessageId, round);
+            _storeMessage(groupId, senderId, content, mentionedSenderIds, mentionAll, quotedMessageId, phase);
 
         if (_messageIndexesByGroupIdBySenderId[groupId][senderId].length == 0) {
             _senderIdsByGroupId[groupId].push(senderId);
         }
         _messageIndexesByGroupIdBySenderId[groupId][senderId].push(messageIndex);
 
-        _recordRound(groupId, round, messageIndex);
+        _recordPhase(groupId, phase, messageIndex);
 
         _emitMessagePosted(groupId, messageIndex);
         for (uint256 i = 0; i < mentionedSenderIds.length; i++) {
@@ -295,7 +295,7 @@ contract GroupChat is IGroupChat {
                 emit AfterPostPluginFailed({
                     groupId: groupId,
                     messageId: messageIndex + 1,
-                    round: round,
+                    phase: phase,
                     pluginAddress: config.afterPostPlugin,
                     errorHash: keccak256(err),
                     errorLength: err.length,
@@ -370,12 +370,12 @@ contract GroupChat is IGroupChat {
         return _canPost(groupId, senderId);
     }
 
-    function currentRound() public view returns (uint256) {
-        uint256 round = IPhase(PHASE_ADDRESS).currentPhase();
-        if (round == 0) {
-            revert RoundNotStarted(1, 0);
+    function currentPhase() public view returns (uint256) {
+        uint256 phase = IPhase(PHASE_ADDRESS).currentPhase();
+        if (phase == 0) {
+            revert PhaseNotStarted(1, 0);
         }
-        return round;
+        return phase;
     }
 
     function message(uint256 groupId, uint256 messageId) external view returns (Message memory storedMessage) {
@@ -397,13 +397,13 @@ contract GroupChat is IGroupChat {
         messageList = _messages(groupId, 0, totalCount, offset, limit, reverse);
     }
 
-    function messagesByRound(uint256 groupId, uint256 round, uint256 offset, uint256 limit, bool reverse)
+    function messagesByPhase(uint256 groupId, uint256 phase, uint256 offset, uint256 limit, bool reverse)
         external
         view
         returns (Message[] memory messageList, uint256 totalCount)
     {
         _checkExistingGroup(groupId);
-        RoundState storage state = _roundStateByGroupIdByRound[groupId][round];
+        PhaseState storage state = _phaseStateByGroupIdByPhase[groupId][phase];
         if (state.startIndexPlusOne == 0) {
             return (new Message[](0), 0);
         }
@@ -507,38 +507,38 @@ contract GroupChat is IGroupChat {
         groupIdList = _uint256Values(_groupIds, offset, limit, reverse);
     }
 
-    function rounds(uint256 groupId, uint256 offset, uint256 limit, bool reverse)
+    function phases(uint256 groupId, uint256 offset, uint256 limit, bool reverse)
         external
         view
-        returns (RoundSpan[] memory roundList, uint256 totalCount)
+        returns (PhaseSpan[] memory phaseList, uint256 totalCount)
     {
         _checkExistingGroup(groupId);
-        uint256[] storage list = _roundsByGroupId[groupId];
+        uint256[] storage list = _phasesByGroupId[groupId];
         totalCount = list.length;
         uint256 count = Pagination.pageCount(totalCount, offset, limit);
-        roundList = new RoundSpan[](count);
+        phaseList = new PhaseSpan[](count);
 
         for (uint256 i = 0; i < count; i++) {
-            uint256 round = list[Pagination.pageIndex(totalCount, offset, i, reverse)];
-            roundList[i] = _roundSpan(groupId, round);
+            uint256 phase = list[Pagination.pageIndex(totalCount, offset, i, reverse)];
+            phaseList[i] = _phaseSpan(groupId, phase);
         }
     }
 
-    function roundInfo(uint256 groupId, uint256 round) external view returns (RoundSpan memory roundSpan) {
+    function phaseInfo(uint256 groupId, uint256 phase) external view returns (PhaseSpan memory phaseSpan) {
         _checkExistingGroup(groupId);
-        return _roundSpanOrEmpty(groupId, round);
+        return _phaseSpanOrEmpty(groupId, phase);
     }
 
-    function roundInfosByRounds(uint256 groupId, uint256[] calldata requestedRounds)
+    function phaseInfosByPhases(uint256 groupId, uint256[] calldata requestedPhases)
         external
         view
-        returns (RoundSpan[] memory)
+        returns (PhaseSpan[] memory)
     {
         _checkExistingGroup(groupId);
-        RoundSpan[] memory result = new RoundSpan[](requestedRounds.length);
+        PhaseSpan[] memory result = new PhaseSpan[](requestedPhases.length);
 
-        for (uint256 i = 0; i < requestedRounds.length; i++) {
-            result[i] = _roundSpanOrEmpty(groupId, requestedRounds[i]);
+        for (uint256 i = 0; i < requestedPhases.length; i++) {
+            result[i] = _phaseSpanOrEmpty(groupId, requestedPhases[i]);
         }
 
         return result;
@@ -618,12 +618,12 @@ contract GroupChat is IGroupChat {
         }
     }
 
-    function _recordRound(uint256 groupId, uint256 round, uint256 messageIndex) internal {
-        RoundState storage state = _roundStateByGroupIdByRound[groupId][round];
+    function _recordPhase(uint256 groupId, uint256 phase, uint256 messageIndex) internal {
+        PhaseState storage state = _phaseStateByGroupIdByPhase[groupId][phase];
         if (state.startIndexPlusOne == 0) {
             state.startIndexPlusOne = messageIndex + 1;
             state.endIndex = messageIndex;
-            _roundsByGroupId[groupId].push(round);
+            _phasesByGroupId[groupId].push(phase);
             return;
         }
 
@@ -855,7 +855,7 @@ contract GroupChat is IGroupChat {
         uint256[] calldata mentionedSenderIds,
         bool mentionAll,
         uint256 quotedMessageId,
-        uint256 round
+        uint256 phase
     ) internal returns (uint256 messageIndex) {
         messageIndex = _messagesByGroupId[groupId].length;
         _messagesByGroupId[groupId].push();
@@ -866,7 +866,7 @@ contract GroupChat is IGroupChat {
         storedMessage.content = content;
         storedMessage.blockNumber = block.number;
         storedMessage.timestamp = block.timestamp;
-        storedMessage.round = round;
+        storedMessage.phase = phase;
         storedMessage.mentionAll = mentionAll;
         storedMessage.quotedMessageId = quotedMessageId;
 
@@ -880,23 +880,23 @@ contract GroupChat is IGroupChat {
         }
     }
 
-    function _roundSpan(uint256 groupId, uint256 round) internal view returns (RoundSpan memory) {
-        RoundState storage state = _roundStateByGroupIdByRound[groupId][round];
+    function _phaseSpan(uint256 groupId, uint256 phase) internal view returns (PhaseSpan memory) {
+        PhaseState storage state = _phaseStateByGroupIdByPhase[groupId][phase];
         uint256 startIndex = state.startIndexPlusOne - 1;
-        return RoundSpan({
-            round: round,
+        return PhaseSpan({
+            phase: phase,
             startMessageId: state.startIndexPlusOne,
             endMessageId: state.endIndex + 1,
             messageCount: state.endIndex - startIndex + 1
         });
     }
 
-    function _roundSpanOrEmpty(uint256 groupId, uint256 round) internal view returns (RoundSpan memory) {
-        RoundState storage state = _roundStateByGroupIdByRound[groupId][round];
+    function _phaseSpanOrEmpty(uint256 groupId, uint256 phase) internal view returns (PhaseSpan memory) {
+        PhaseState storage state = _phaseStateByGroupIdByPhase[groupId][phase];
         if (state.startIndexPlusOne == 0) {
-            return RoundSpan(round, 0, 0, 0);
+            return PhaseSpan(phase, 0, 0, 0);
         }
-        return _roundSpan(groupId, round);
+        return _phaseSpan(groupId, phase);
     }
 
     function _copyMessage(MessageRecord storage source, uint256 groupId, uint256 messageIndex)
@@ -907,7 +907,7 @@ contract GroupChat is IGroupChat {
         result.groupId = groupId;
         result.senderId = source.senderId;
         result.senderAddress = source.senderAddress;
-        result.round = source.round;
+        result.phase = source.phase;
         result.messageId = messageIndex + 1;
         result.content = source.content;
         result.blockNumber = source.blockNumber;
@@ -931,7 +931,7 @@ contract GroupChat is IGroupChat {
             messageId: messageIndex + 1,
             senderId: storedMessage.senderId,
             sender: storedMessage.senderAddress,
-            round: storedMessage.round,
+            phase: storedMessage.phase,
             quotedMessageId: storedMessage.quotedMessageId,
             hasQuote: storedMessage.quotedMessageId != 0,
             mentionAll: storedMessage.mentionAll,
