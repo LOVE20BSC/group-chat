@@ -10,7 +10,7 @@ Group Chat 使用 Core 的 MemberNFT 身份。托管群由四个 typed Manager �
 
 每个 MemberNFT 最多激活一个 Chat。链群主体为 `groupId`，发言主体为 `senderId`，两者可以不同。成员、管理员、被提及者、黑名单目标和黑名单投票者均用 memberId。
 
-代表身份执行发言、管理或投票时校验相应 NFT 的当前持有人。调用方显式提供 `senderId`、`operatorId` 或 `voterId`。NFT 转移不改写历史消息或身份关系，管理员有效性由链群与管理员 NFT 的授权时 owner 快照决定。见 [权限](01-lifecycle.md#权限范围)。
+代表身份执行发言、管理或投票时校验相应 NFT 的当前持有人。调用方显式提供 `senderId`、`operatorId` 或 `voterId`。NFT 转移不改写历史消息或身份关系。见 [权限](01-lifecycle.md#权限范围)。
 
 ## 数据对象
 

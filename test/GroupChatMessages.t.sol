@@ -254,6 +254,27 @@ contract GroupChatMessagesTest is GroupChatFixture {
         assertEq(reverseMessageIds[0], 1);
     }
 
+    function testT049B_mentionAllSurvivesAdminNftTransfer() public {
+        vm.prank(chatOwner);
+        chat.activateChat(groupId, address(0), address(0), address(0), address(0));
+
+        uint256 adminId = groupNft.mint(senderOwner);
+        uint256[] memory adminIds = new uint256[](1);
+        adminIds[0] = adminId;
+        vm.prank(chatOwner);
+        baseGroupAdmin.addAdmins(groupId, groupId, adminIds);
+        groupNft.transferFrom(senderOwner, other, adminId);
+
+        vm.roll(originBlocks);
+        vm.prank(other);
+        _postWithMentionedSenderIds(groupId, adminId, "@all-admin", _emptyMentionedSenderIds(), true);
+        assertTrue(chat.message(groupId, 1).mentionAll);
+
+        vm.prank(senderOwner);
+        vm.expectRevert(abi.encodeWithSelector(IGroupChatErrors.NotMemberOwner.selector, adminId));
+        _postWithMentionedSenderIds(groupId, adminId, "@all-old-owner", _emptyMentionedSenderIds(), true);
+    }
+
     function testT050_roundInfoAcrossRounds() public {
         _activateEmpty();
 

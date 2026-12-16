@@ -31,7 +31,7 @@ GroupChat 的 11 个集合查询都是 `(作用域键 → offset → limit → r
 - `limit` 大于剩余条数时按剩余条数返回。
 - `reverse` 为 `true` 时逆序遍历**当前存储顺序**。消息、sender、mention、mention-all、Round 和已激活链群的索引只追加，`reverse` 即插入逆序。成员名单、人工黑名单和治理封禁的 voter/target 集合采用 swap-and-pop 删除，页序会随集合变化。链下折叠须按事件重放删除位置，分页调用方不得跨调用缓存 `offset` 或把不同时点的页面当作同一快照。发言判定只读取 `config.banSource` 指向的源，索引器需按当前 `banSource` 选择相应名单。切换源时各来源已有的名单保持原状。
 
-管理员名单由 `MAX_ADMIN_IDS` 限定规模，`adminIds(groupId)` 全量返回已登记管理员 ID 与各自有效标志。管理员集合也采用 swap-and-pop 删除。接口见 [`IGroupAdmin.sol`](../../src/interfaces/IGroupAdmin.sol)。
+管理员名单由 `MAX_ADMIN_IDS` 限定规模，`adminIds(groupId)` 全量返回已登记管理员 ID。管理员集合也采用 swap-and-pop 删除。接口见 [`IGroupAdmin.sol`](../../src/interfaces/IGroupAdmin.sol)。
 
 ## 边界
 

@@ -3,7 +3,7 @@
 # --update cannot drop or change an entry: such a change has to edit this file on purpose.
 # Adding an event means registering it in the spec first, then updating this file,
 # event-families.txt and events-baseline.txt.
-AdminChanged(groupId:uint256 indexed,adminId:uint256 indexed,operatorId:uint256,operator:address indexed,listed:bool,groupOwnerSnapshot:address,adminOwnerSnapshot:address,prevListed:bool,prevGroupOwnerSnapshot:address,prevAdminOwnerSnapshot:address)
+AdminChanged(groupId:uint256 indexed,adminId:uint256 indexed,operatorId:uint256,operator:address indexed,listed:bool)
 AdminSenderBanChanged(groupId:uint256 indexed,targetSenderId:uint256 indexed,operatorId:uint256,operator:address indexed,listed:bool)
 AfterPostPluginChanged(groupId:uint256 indexed,pluginAddress:address indexed,operatorId:uint256 indexed,operator:address,prevPluginAddress:address)
 AfterPostPluginFailed(groupId:uint256 indexed,messageId:uint256 indexed,round:uint256,pluginAddress:address indexed,errorHash:bytes32,errorLength:uint256,errorSelector:bytes4)

@@ -17,14 +17,14 @@ GroupChat 提供 `activateChat` 和五个配置 setter。仅 groupId 当前 owne
 | 激活 Chat | 链群主 |
 | 发言开关、四个槽位 | 链群主（`operatorId` 必须等于 `groupId`） |
 | 授予/撤销管理员 | 链群主（`operatorId` 必须等于 `groupId`） |
-| 成员名单、人工黑名单 | 链群主或有效 admin |
+| 成员名单、人工黑名单 | 链群主或管理员 |
 | 治理黑名单投票、撤票 | voterId 的当前持有人，投票须满足权重条件 |
 | 刷新已有治理黑名单投票 | 任意地址 |
 | 发言 | 始终校验调用者持有显式 senderId |
 | scope/ban 豁免 | 发言身份为链群本身（`senderId == groupId`） |
-| `mentionAll` | 发言身份为链群本身或有效 admin |
+| `mentionAll` | 发言身份为链群本身或管理员 |
 | Core 质押、投票、铸造、发射、Action 验证 | 群聊权限不产生任何授权 |
 
-管理员资格按链群 NFT 与 admin NFT 的 owner 快照判定，转移后失效，转回后恢复。管理操作显式提供 `operatorId`/`adminId`。
+管理员资格只由管理员名单决定。管理操作显式提供 `operatorId`/`adminId`，调用者仍须持有对应身份的当前 NFT。
 
 验收见 [群聊验收](08-testing.md)。

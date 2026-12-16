@@ -5,6 +5,7 @@
 | 范围 | 场景 | 预期 |
 | --- | --- | --- |
 | 身份 | 一 MemberNFT 最多激活一 Chat、转移 | owner 实时变化，历史消息和黑名单快照不回写 |
+| 管理员 | 授权、撤销与 NFT 转移 | 管理员名单只记 adminId；重复写入不写不发。覆盖群 NFT 与管理员 NFT 转移后的管理员操作，管理员 NFT 新持有人可管理成员名单、人工黑名单并使用 `mentionAll`。见 [`GroupAdmin.t.sol`](../../test/GroupAdmin.t.sol) 的 `testT129C`、`testT129E`、`testT129F`，[`AdminBanSource.t.sol`](../../test/AdminBanSource.t.sol) 的 `testT124`，[`GroupMemberScope.t.sol`](../../test/GroupMemberScope.t.sol) 的 `testT133E` 与 [`GroupChatMessages.t.sol`](../../test/GroupChatMessages.t.sol) 的 `testT049B` |
 | 身份边界 | 默认身份、地址主体、群内委托 | 对应 ABI、状态、索引、事件与错误均不存在 |
 | 发言 | 鉴权、激活、scope、ban、插件 | 通过重入检查后先校验 senderId 持有人，再校验群聊状态。scope/ban 拒绝或调用失败可定位 source。before 失败整笔回滚，捕获到的 after 失败保留消息。轮次未启动时 `post` 回滚 `RoundNotStarted` |
 | 查询 | Round、sender、mention、分页 | 越界返回空页和真实总数，`limit = 0` 只取总数，reverse 按当前存储顺序 |

@@ -30,7 +30,7 @@
 
 ## 黑名单
 
-人工黑名单由链群主或有效管理员维护。治理黑名单由 `GovVotedBanSource` 按成员身份的权重和支持方向结算。两种名单独立存储，目标 `targetSenderId` 只要求非零。人工名单及其 operator 状态、治理封禁票及已结算名单均跨 NFT 转移保留。
+人工黑名单由链群主或管理员维护。治理黑名单由 `GovVotedBanSource` 按成员身份的权重和支持方向结算。两种名单独立存储，目标 `targetSenderId` 只要求非零。人工名单及其 operator 状态、治理封禁票及已结算名单均跨 NFT 转移保留。
 
 四个 Manager 都实现 `IBanVoteWeightSource`：
 

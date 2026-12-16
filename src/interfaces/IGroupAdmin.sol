@@ -21,12 +21,7 @@ interface IGroupAdminEvents {
         uint256 indexed adminId,
         uint256 operatorId,
         address indexed operator,
-        bool listed,
-        address groupOwnerSnapshot,
-        address adminOwnerSnapshot,
-        bool prevListed,
-        address prevGroupOwnerSnapshot,
-        address prevAdminOwnerSnapshot
+        bool listed
     );
 }
 
@@ -41,5 +36,5 @@ interface IGroupAdmin is IGroupAdminErrors, IGroupAdminEvents {
 
     function isAdminId(uint256 groupId, uint256 adminId) external view returns (bool);
 
-    function adminIds(uint256 groupId) external view returns (uint256[] memory adminIdList, bool[] memory isEffective);
+    function adminIds(uint256 groupId) external view returns (uint256[] memory adminIdList);
 }

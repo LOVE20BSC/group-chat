@@ -21,7 +21,7 @@
 
 ## 成员与黑名单事件
 
-- `AdminChanged`、`MemberStatusChanged` 分别记录管理员与成员名单变化。
+- `AdminChanged`、`MemberStatusChanged` 分别记录管理员与成员名单的实际新增或移除及操作人；重复写入不改变名单时不发事件。
 - `AdminSenderBanChanged` 记录人工黑名单。
 - `SenderBanVoteCast` 记录新增、改票与正权重变化后的支持方向和已结算权重。`SenderBanVoteCleared` 记录撤票或刷新归零前的支持方向与已结算权重。两个事件都提供结算后的支持、反对权重总量。
 - `GovSenderBanChanged` 仅在阈值结算使黑名单成员状态发生变化时发出，携带本次结算的总权重、支持权重和反对权重。如同时存在投票变化事件，名单变化事件随后发出。

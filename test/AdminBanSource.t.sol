@@ -260,16 +260,15 @@ contract AdminBanSourceTest is GroupChatFixture {
         assertEq(reversedPage[0], 0x103);
     }
 
-    function testT124_addRemoveAdminsValidateAndTransferInvalidatesAdmin() public {
+    function testT124_addRemoveAdminsValidateAndAdminTransferKeepsAuthorization() public {
         vm.prank(chatOwner);
         groupAdmin.addAdmins(groupId, groupId, _uints(adminId, secondAdminId));
-        (uint256[] memory admins, bool[] memory isEffective) = groupAdmin.adminIds(groupId);
+        uint256[] memory admins = groupAdmin.adminIds(groupId);
         assertEq(admins.length, 2);
         assertEq(admins[0], adminId);
         assertEq(admins[1], secondAdminId);
-        assertEq(isEffective.length, 2);
-        assertTrue(isEffective[0]);
-        assertTrue(isEffective[1]);
+        assertTrue(groupAdmin.isAdminId(groupId, adminId));
+        assertTrue(groupAdmin.isAdminId(groupId, secondAdminId));
 
         vm.prank(chatOwner);
         vm.expectRevert(abi.encodeWithSelector(IGroupAdminErrors.DuplicateMemberId.selector, adminId));
@@ -284,22 +283,22 @@ contract AdminBanSourceTest is GroupChatFixture {
         assertTrue(banList.isSenderIdBanned(groupId, senderId));
 
         groupNft.transferFrom(adminOwner, stranger, adminId);
-        (, bool[] memory invalidatedIsEffective) = groupAdmin.adminIds(groupId);
-        assertTrue(!invalidatedIsEffective[0]);
+        assertTrue(groupAdmin.isAdminId(groupId, adminId));
+        assertEq(groupAdmin.adminIds(groupId).length, 2);
 
         vm.prank(adminOwner);
         vm.expectRevert(abi.encodeWithSelector(IGroupChatErrors.NotGroupOperator.selector, groupId, adminId));
         banList.banBySenderIds(groupId, adminId, _uints(otherGroupId));
 
         vm.prank(stranger);
-        vm.expectRevert(abi.encodeWithSelector(IGroupChatErrors.NotGroupOperator.selector, groupId, adminId));
         banList.banBySenderIds(groupId, adminId, _uints(otherGroupId));
+        assertTrue(banList.isSenderIdBanned(groupId, otherGroupId));
 
         groupNft.transferFrom(stranger, adminOwner, adminId);
 
         vm.prank(adminOwner);
-        banList.banBySenderIds(groupId, adminId, _uints(otherGroupId));
-        assertTrue(banList.isSenderIdBanned(groupId, otherGroupId));
+        banList.unbanBySenderIds(groupId, adminId, _uints(otherGroupId));
+        assertTrue(!banList.isSenderIdBanned(groupId, otherGroupId));
     }
 
     function testT124B_addAdminsRejectsAdminCountAboveLimit() public {

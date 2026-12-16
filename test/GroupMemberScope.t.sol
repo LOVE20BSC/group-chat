@@ -190,6 +190,21 @@ contract GroupMemberScopeTest is GroupChatFixture {
         groupAdmin.addAdmins(otherGroupId, groupId, _uints(adminId));
     }
 
+    function testT133E_transferredAdminNftKeepsMemberManagementAuthorization() public {
+        _configureAdmin();
+
+        groupNft.transferFrom(adminOwner, other, adminId);
+        assertTrue(groupAdmin.isAdminId(groupId, adminId));
+
+        vm.prank(adminOwner);
+        vm.expectRevert(abi.encodeWithSelector(IGroupMemberErrors.NotGroupOperator.selector, groupId, adminId));
+        member.addMemberIds(groupId, adminId, _uints(senderId));
+
+        vm.prank(other);
+        member.addMemberIds(groupId, adminId, _uints(senderId));
+        assertTrue(member.isMemberId(groupId, senderId));
+    }
+
     function _configureAdmin() internal {
         vm.prank(chatOwner);
         groupAdmin.addAdmins(groupId, groupId, _uints(adminId));
