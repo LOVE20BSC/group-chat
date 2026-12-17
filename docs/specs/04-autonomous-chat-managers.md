@@ -6,8 +6,8 @@
 
 | Manager | 类型码 | 对应对象 | 普通成员的发言资格 |
 | --- | --- | --- | --- |
-| `TokenMainManager` | `tm` | 某个 LOVE20 代币对应的社区主群 | 身份当前持有人持有该社区代币，或该身份有当轮治理权 |
-| `TokenGovManager` | `tg` | 某个 LOVE20 代币对应的社区治理群 | 该身份有当轮治理权 |
+| `TokenMainManager` | `tm` | 某个 LOVE20 代币对应的社区主群 | 身份当前持有人持有该社区代币，或该身份有当前阶段的治理权 |
+| `TokenGovManager` | `tg` | 某个 LOVE20 代币对应的社区治理群 | 该身份有当前阶段的治理权 |
 | `GroupActionMainManager` | `am` | 指定社区的一项链群行动主群 | 最近指定轮数内曾向该行动投票，或当前加入轮有参与记录 |
 | `GroupActionGovManager` | `ag` | 指定社区的一项链群行动治理群 | 最近指定轮数内曾向该行动投票 |
 
@@ -21,18 +21,20 @@
 
 ### 行动资格
 
-行动的近期投票窗口从 `Vote.currentRound()` 开始，最多向前检查部署时固定的 `RECENT_ROUNDS` 轮，在第 1 轮停止。任一检查轮次中，身份实际投给该行动的票数大于零即可。
+两个行动群聊都先检查近期投票。`Vote.currentRound()` 返回 Core 的当前治理轮，编号与当前阶段相同。包括当前治理轮在内，最多回查部署时指定的 `RECENT_ROUNDS` 轮，最早查到第 1 轮。只要该身份在其中一轮实际投给该行动的票数大于零，就具备发言资格。
 
-行动主群还允许当前参与者。该项资格读取该行动的执行器的 `isJoined(tokenAddress, actionId, memberId)`：当前加入轮的自有参与量或受资助参与量大于零即满足，加入轮尚未开始时为假。只使用资助额度的成员也可以满足参与条件。
+若没有近期投票，行动治理群的资格检查就此结束。行动主群还会调用该提案执行器的 `isJoined(tokenAddress, actionId, memberId)`。在[链群行动](https://github.com/LOVE20BSC/action/blob/main/docs/specs/05-group-action-executor.md)中，当前加入轮的自有参与量或受资助参与量大于零即可。加入轮尚未开始或参与量已归零时，不满足这项条件。
 
 ## 创建与固定配置
 
 创建行动群聊时，除社区识别和对象尚未创建外，还须满足以下条件。
 
 1. 行动编号非零，且不超过该社区已创建提案的总数。
-2. 提案采用 `ExecutorMode.Callback`，且其 executor 有合约代码。
+2. 提案采用 `ExecutorMode.Callback`，且其执行器地址有合约代码。
 
-激活时从 Core `Submit.proposalExecutor(tokenAddress, actionId)` 读取提案声明的 executor，并记录为该群聊的 executor（`executorByGroupId(groupId)`）。同一个 Manager 的不同群聊可以绑定不同的 executor。Manager 不验证 executor 的业务类型或初始化状态；选定的 executor 不兼容时，群聊可能无法正常判断资格，后果由激活者承担。
+两个行动 Manager 都在激活时通过 `Submit.proposalExecutor(tokenAddress, actionId)` 读取并记录提案的执行器。可通过 `executorByGroupId(groupId)` 查询绑定结果。同一个 Manager 创建的不同群聊可以绑定不同的执行器。
+
+激活时不检查执行器的业务类型、初始化状态或 `isJoined` 接口。若执行器不支持该查询，行动主群中没有近期投票的成员会在调用 `isJoined` 时失败，`GroupChat` 以 `ScopeSourceFailed` 拒绝其发言。行动治理群只查投票，不调用 `isJoined`。
 
 Manager 生成未被占用的身份名称，按 MemberNFT 报价从发起者收取首币铸造费，然后铸造并持有 NFT，记录对象映射并激活群聊。费用为零时无需转账，任一步失败整笔创建回滚。
 
@@ -61,6 +63,6 @@ Manager 生成未被占用的身份名称，按 MemberNFT 报价从发起者收�
 
 名称使用 `类型码_内容_后缀` 格式，无内容时为 `类型码_后缀`。社区内容来自清理后的代币符号，行动内容为清理后的符号与十进制行动编号，用下划线连接，符号为空时仅使用行动编号。符号清理规则见 [`TokenManagerBase`](../../src/managers/TokenManagerBase.sol) 的 `_sanitizeNameSymbol`。
 
-完整名称可容纳时后缀为四位。内容为空或超出 MemberNFT 名称长度时，仅保留类型码，后缀填满剩余长度。最多尝试 8 个候选，全部占用时创建失败。后缀用于名称去重。
+后缀由小写十六进制字符组成，用于名称去重。完整名称可容纳时后缀为四位。内容为空或超出 MemberNFT 名称长度时，仅保留类型码和分隔符，后缀填满剩余长度。最多尝试 8 个候选，全部占用时创建失败。
 
 社区及行动列表按创建顺序分页。映射查询中，未创建对象返回零值，按指定编号批量查询与输入逐项对齐。分页边界遵循 [GroupChat 的查询约定](01-group-chat.md)。创建成功后，Manager 发出对应的创建事件，同类事件按发出事件的 Manager 地址及类型码区分。精确接口见 [`IManagerBase`](../../src/interfaces/managers/IManagerBase.sol)、[`ITokenScopeManagerBase`](../../src/interfaces/managers/ITokenScopeManagerBase.sol) 和 [`IGroupActionChatManager`](../../src/interfaces/managers/IGroupActionChatManager.sol)。
