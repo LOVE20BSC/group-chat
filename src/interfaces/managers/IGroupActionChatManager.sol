@@ -24,8 +24,6 @@ interface IGroupActionChatManager is
     IGroupActionChatManagerEvents,
     IGroupActionChatManagerErrors
 {
-    function GROUP_ACTION_EXECUTOR_ADDRESS() external view returns (address);
-
     function RECENT_ROUNDS() external view returns (uint256);
 
     function SUBMIT_ADDRESS() external view returns (address);
@@ -33,6 +31,8 @@ interface IGroupActionChatManager is
     function activate(address tokenAddress, uint256 actionId) external returns (uint256 groupId);
 
     function actionByGroupId(uint256 groupId) external view returns (address tokenAddress, uint256 actionId);
+
+    function executorByGroupId(uint256 groupId) external view returns (address executorAddress);
 
     function groupIdByActionId(address tokenAddress, uint256 actionId) external view returns (uint256 groupId);
 

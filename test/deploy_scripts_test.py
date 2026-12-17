@@ -1054,15 +1054,6 @@ def main():
                     "21_check.sh",
                     False,
                     MOCK_CHECK_OK="1",
-                    BAD_ACTION_EXECUTOR=addresses[field],
-                )
-                output = result.stdout + result.stderr
-                assert f"{field}: GROUP_ACTION_EXECUTOR_ADDRESS" in output, (field, output)
-
-                result, _ = run(
-                    "21_check.sh",
-                    False,
-                    MOCK_CHECK_OK="1",
                     BAD_RECENT_ROUNDS=addresses[field],
                 )
                 output = result.stdout + result.stderr
@@ -1076,6 +1067,15 @@ def main():
                 )
                 output = result.stdout + result.stderr
                 assert f"{field}: TYPE_CODE" in output, (field, output)
+
+            result, _ = run(
+                "21_check.sh",
+                False,
+                MOCK_CHECK_OK="1",
+                BAD_ACTION_EXECUTOR=addresses["GROUP_JOIN_SCOPE_SOURCE_ADDRESS"],
+            )
+            output = result.stdout + result.stderr
+            assert "GroupJoinScopeSource: GROUP_ACTION_EXECUTOR_ADDRESS" in output, output
 
             result, _ = run(
                 "21_check.sh",
@@ -1229,14 +1229,17 @@ def main():
                     "0x0000000000000000000000000000000000000000",
                     "0x0000000000000000000000000000000000000000",
                 ], encoding
-            action_manager_signature = "constructor(address,address,address,address,address,uint256)"
+            action_manager_signature = "constructor(address,address,address,address,uint256)"
             action_manager_encodings = [
                 call for call in encoded if call[2] == action_manager_signature
             ]
             assert len(action_manager_encodings) == 2, action_manager_encodings
             for encoding in action_manager_encodings:
-                assert encoding[7:] == [
-                    ACTION_ADDRESSES["GROUP_ACTION_EXECUTOR_ADDRESS"],
+                assert encoding[3:] == [
+                    addresses["GROUP_CHAT_ADDRESS"],
+                    addresses["GOV_VOTED_BAN_SOURCE_ADDRESS"],
+                    "0x0000000000000000000000000000000000000000",
+                    "0x0000000000000000000000000000000000000000",
                     GROUP_CHAT_PARAMS["GROUP_CHAT_ACTION_RECENT_ROUNDS"],
                 ], encoding
             write_account()

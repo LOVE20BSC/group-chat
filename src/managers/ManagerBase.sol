@@ -6,7 +6,9 @@ import {IManagerBase} from "../interfaces/managers/IManagerBase.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import {IERC721Receiver} from "@openzeppelin/contracts/token/ERC721/IERC721Receiver.sol";
+import {ILOVE20Token} from "@core/interfaces/ILOVE20Token.sol";
 import {IMemberNFT} from "@core/interfaces/IMemberNFT.sol";
+import {IMint} from "@core/interfaces/IMint.sol";
 import {IPhase} from "@core/interfaces/IPhase.sol";
 import {IStake} from "@core/interfaces/IStake.sol";
 import {IVote} from "@core/interfaces/IVote.sol";
@@ -92,6 +94,13 @@ abstract contract ManagerBase is IManagerBase {
         IGroupChat(GROUP_CHAT_ADDRESS).activateChat(
             groupId, address(this), BAN_SOURCE_ADDRESS, BEFORE_POST_PLUGIN_ADDRESS, AFTER_POST_PLUGIN_ADDRESS
         );
+    }
+
+    function _deriveRootVoteAddress(address groupChatAddress) internal view returns (address) {
+        address memberNFTAddress = IGroupChat(groupChatAddress).GROUP_ADDRESS();
+        address rootTokenAddress = IMemberNFT(memberNFTAddress).LOVE20_TOKEN_ADDRESS();
+        address minterAddress = ILOVE20Token(rootTokenAddress).MINTER();
+        return IMint(minterAddress).VOTE_ADDRESS();
     }
 
     function _checkNotManaged(uint256 managedGroupId) internal pure {

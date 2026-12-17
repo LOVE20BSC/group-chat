@@ -296,4 +296,16 @@ contract MockLOVE20Protocols {
         info.ownAmount = _ownAmounts[tokenAddress][actionId][round][memberId];
         info.providerAmount = _providerAmounts[tokenAddress][actionId][round][memberId];
     }
+
+    function isJoined(
+        address tokenAddress,
+        uint256 actionId,
+        uint256 memberId
+    ) external view returns (bool) {
+        if (_currentJoinRound == 0) {
+            return false;
+        }
+        return _ownAmounts[tokenAddress][actionId][_currentJoinRound][memberId]
+            + _providerAmounts[tokenAddress][actionId][_currentJoinRound][memberId] != 0;
+    }
 }

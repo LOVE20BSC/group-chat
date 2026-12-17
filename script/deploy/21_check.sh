@@ -542,8 +542,6 @@ for manager in GROUP_ACTION_MAIN_MANAGER GROUP_ACTION_GOV_MANAGER; do
     manager_address="${!manager_address_field}"
     check_equal "$manager_address_field: RECENT_ROUNDS" "$GROUP_CHAT_ACTION_RECENT_ROUNDS" \
         "$(cast_call "$manager_address" "RECENT_ROUNDS()(uint256)")" || ((failed_checks += 1))
-    check_equal "$manager_address_field: GROUP_ACTION_EXECUTOR_ADDRESS" "$GROUP_ACTION_EXECUTOR_ADDRESS" \
-        "$(cast_call "$manager_address" "GROUP_ACTION_EXECUTOR_ADDRESS()(address)")" || ((failed_checks += 1))
     check_equal "$manager_address_field: SUBMIT_ADDRESS" "$SUBMIT_ADDRESS" \
         "$(cast_call "$manager_address" "SUBMIT_ADDRESS()(address)")" || ((failed_checks += 1))
 done

@@ -134,13 +134,13 @@ MAINMANAGER_ARGS="$ENCODED"
 encode_args "TokenGovManager" "constructor(address,address,address,address)" \
     "$GROUP_CHAT_ADDRESS" "$GOV_VOTED_BAN_SOURCE_ADDRESS" "$before_post_plugin" "$after_post_plugin"
 GOVMANAGER_ARGS="$ENCODED"
-encode_args "GroupActionMainManager" "constructor(address,address,address,address,address,uint256)" \
+encode_args "GroupActionMainManager" "constructor(address,address,address,address,uint256)" \
     "$GROUP_CHAT_ADDRESS" "$GOV_VOTED_BAN_SOURCE_ADDRESS" "$before_post_plugin" "$after_post_plugin" \
-    "$GROUP_ACTION_EXECUTOR_ADDRESS" "$GROUP_CHAT_ACTION_RECENT_ROUNDS"
+    "$GROUP_CHAT_ACTION_RECENT_ROUNDS"
 GROUPACTIONMAINMANAGER_ARGS="$ENCODED"
-encode_args "GroupActionGovManager" "constructor(address,address,address,address,address,uint256)" \
+encode_args "GroupActionGovManager" "constructor(address,address,address,address,uint256)" \
     "$GROUP_CHAT_ADDRESS" "$GOV_VOTED_BAN_SOURCE_ADDRESS" "$before_post_plugin" "$after_post_plugin" \
-    "$GROUP_ACTION_EXECUTOR_ADDRESS" "$GROUP_CHAT_ACTION_RECENT_ROUNDS"
+    "$GROUP_CHAT_ACTION_RECENT_ROUNDS"
 GROUPACTIONGOVMANAGER_ARGS="$ENCODED"
 
 # --watch polls the verification result: a rejection fails the step instead of treating the

@@ -2,7 +2,6 @@
 pragma solidity =0.8.37;
 
 import {IGroupActionExecutor} from "@action/interfaces/IGroupActionExecutor.sol";
-import {JoinInfo} from "@action/interfaces/IGroupActionJoin.sol";
 import {GroupActionChatManagerBase} from "./GroupActionChatManagerBase.sol";
 
 contract GroupActionMainManager is GroupActionChatManagerBase {
@@ -11,7 +10,6 @@ contract GroupActionMainManager is GroupActionChatManagerBase {
         address banSourceAddress,
         address beforePostPluginAddress,
         address afterPostPluginAddress,
-        address groupActionExecutorAddress,
         uint256 recentRounds
     )
         GroupActionChatManagerBase(
@@ -19,7 +17,6 @@ contract GroupActionMainManager is GroupActionChatManagerBase {
             banSourceAddress,
             beforePostPluginAddress,
             afterPostPluginAddress,
-            groupActionExecutorAddress,
             recentRounds
         )
     {}
@@ -29,29 +26,14 @@ contract GroupActionMainManager is GroupActionChatManagerBase {
     }
 
     function _isActionSenderAllowed(
+        uint256 groupId,
         address tokenAddress,
         uint256 actionId,
         uint256 senderId
     ) internal view override returns (bool) {
         return _hasRecentActionVote(tokenAddress, actionId, senderId)
-            || _hasCurrentActionParticipation(tokenAddress, actionId, senderId);
-    }
-
-    function _hasCurrentActionParticipation(
-        address tokenAddress,
-        uint256 actionId,
-        uint256 memberId
-    )
-        internal
-        view
-        returns (bool)
-    {
-        if (currentPhase() < 2) {
-            return false;
-        }
-        uint256 round = IGroupActionExecutor(GROUP_ACTION_EXECUTOR_ADDRESS).currentJoinRound();
-        JoinInfo memory info =
-            IGroupActionExecutor(GROUP_ACTION_EXECUTOR_ADDRESS).joinInfo(tokenAddress, round, actionId, memberId);
-        return info.groupId != 0 || info.ownAmount != 0 || info.providerAmount != 0;
+            || IGroupActionExecutor(_managedActionByGroupId[groupId].executorAddress).isJoined(
+                tokenAddress, actionId, senderId
+            );
     }
 }

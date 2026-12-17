@@ -23,15 +23,16 @@
 
 行动的近期投票窗口从 `Vote.currentRound()` 开始，最多向前检查部署时固定的 `RECENT_ROUNDS` 轮，在第 1 轮停止。任一检查轮次中，身份实际投给该行动的票数大于零即可。
 
-行动主群还允许当前参与者。阶段达到 2 后，读取固定执行器的 `currentJoinRound()` 及该轮 `joinInfo`，链群编号、自有参与量或受资助参与量任一非零即满足。阶段尚未达到 2 时，这一参与分支不提供资格。只使用资助额度的成员也可以满足参与条件。
+行动主群还允许当前参与者。该项资格读取该行动的执行器的 `isJoined(tokenAddress, actionId, memberId)`：当前加入轮的自有参与量或受资助参与量大于零即满足，加入轮尚未开始时为假。只使用资助额度的成员也可以满足参与条件。
 
 ## 创建与固定配置
 
 创建行动群聊时，除社区识别和对象尚未创建外，还须满足以下条件。
 
 1. 行动编号非零，且不超过该社区已创建提案的总数。
-2. 提案直接绑定构造时固定的链群行动执行器，并采用 `ExecutorMode.Callback`。
-3. 该执行器中对应行动的 `joinTokenAddress` 非零，表示已完成行动业务初始化。
+2. 提案采用 `ExecutorMode.Callback`，且其 executor 有合约代码。
+
+激活时从 Core `Submit.proposalExecutor(tokenAddress, actionId)` 读取提案声明的 executor，并记录为该群聊的 executor（`executorByGroupId(groupId)`）。同一个 Manager 的不同群聊可以绑定不同的 executor。Manager 不验证 executor 的业务类型或初始化状态；选定的 executor 不兼容时，群聊可能无法正常判断资格，后果由激活者承担。
 
 Manager 生成未被占用的身份名称，按 MemberNFT 报价从发起者收取首币铸造费，然后铸造并持有 NFT，记录对象映射并激活群聊。费用为零时无需转账，任一步失败整笔创建回滚。
 
@@ -50,9 +51,9 @@ Manager 生成未被占用的身份名称，按 MemberNFT 报价从发起者收�
 
 ## 依赖与部署条件
 
-公共基座 `ManagerBase` 从 GroupChat 取得 MemberNFT。社区 Manager 经 MemberNFT 的首币地址、首币的 `MINTER()` 及 Mint 的 `VOTE_ADDRESS()` 派生 Vote。行动 Manager 从固定链群行动执行器的 `VOTE_ADDRESS()` 派生 Vote。
+公共基座 `ManagerBase` 从 GroupChat 取得 MemberNFT。四类 Manager 均经 MemberNFT 的根代币地址、根代币的 `MINTER()` 及 Mint 的 `VOTE_ADDRESS()` 派生 Vote。
 
-两类路径均从 Vote 读取 Stake，经 Stake 读取 Launch 和 Phase。行动 Manager 还从 Vote 读取 Submit。这些依赖在构造时固定，分别由 `TokenManagerBase`、`TokenScopeManagerBase` 和 `GroupActionChatManagerBase` 复用。
+四类 Manager 均从 Vote 读取 Stake，经 Stake 读取 Launch 和 Phase。两个行动 Manager 还从 Vote 读取 Submit。这些依赖在构造时固定，分别由 `ManagerBase`、`TokenManagerBase`、`TokenScopeManagerBase` 和 `GroupActionChatManagerBase` 复用。
 
 标准部署须确认各路径指向同一套 Core，依赖及规则合约接口兼容，`RECENT_ROUNDS > 0`，MemberNFT 名称上限能容纳类型码、分隔符及至少四位后缀。这些属于[部署脚本](../../script/deploy/README.md)的校验条件，合约构造函数未统一检查全部条件。
 

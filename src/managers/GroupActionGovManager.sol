@@ -9,7 +9,6 @@ contract GroupActionGovManager is GroupActionChatManagerBase {
         address banSourceAddress,
         address beforePostPluginAddress,
         address afterPostPluginAddress,
-        address groupActionExecutorAddress,
         uint256 recentRounds
     )
         GroupActionChatManagerBase(
@@ -17,7 +16,6 @@ contract GroupActionGovManager is GroupActionChatManagerBase {
             banSourceAddress,
             beforePostPluginAddress,
             afterPostPluginAddress,
-            groupActionExecutorAddress,
             recentRounds
         )
     {}
@@ -27,6 +25,7 @@ contract GroupActionGovManager is GroupActionChatManagerBase {
     }
 
     function _isActionSenderAllowed(
+        uint256,
         address tokenAddress,
         uint256 actionId,
         uint256 senderId

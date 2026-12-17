@@ -74,7 +74,7 @@ contract DeployGroupChatHarness is DeployGroupChat {
         _validateDependencies(deps, core);
         _validateConfig(deps, config);
         _deployCore(deps, config, deployed);
-        _deployManagers(deps, config, deployed);
+        _deployManagers(config, deployed);
         _validateDeployment(deps, core, config, deployed);
     }
 
@@ -150,10 +150,6 @@ contract DeployGroupChatTest is TestBase {
         address[2] memory actionManagers =
             [deployed.groupActionMainManager, deployed.groupActionGovManager];
         for (uint256 i = 0; i < actionManagers.length; i++) {
-            assertEq(
-                IGroupActionChatManager(actionManagers[i]).GROUP_ACTION_EXECUTOR_ADDRESS(),
-                address(groupActionExecutor)
-            );
             assertEq(
                 IGroupActionChatManager(actionManagers[i]).RECENT_ROUNDS(),
                 _config().actionRecentRounds
@@ -675,6 +671,7 @@ contract DeployGroupChatTest is TestBase {
         MockLOVE20Protocols submit = new MockLOVE20Protocols();
         vote.setSubmitAddress(address(submit));
         GroupChat chat = new GroupChat(address(new GroupAdmin(address(memberNFT), 20)), address(phase));
+        assertTrue(address(groupActionExecutor) != address(0));
 
         IGroupActionChatManager[2] memory managers = [
             IGroupActionChatManager(
@@ -684,7 +681,6 @@ contract DeployGroupChatTest is TestBase {
                         address(0),
                         address(0),
                         address(0),
-                        address(groupActionExecutor),
                         3
                     )
                 )
@@ -696,7 +692,6 @@ contract DeployGroupChatTest is TestBase {
                         address(0),
                         address(0),
                         address(0),
-                        address(groupActionExecutor),
                         3
                     )
                 )
@@ -805,28 +800,11 @@ contract DeployGroupChatTest is TestBase {
         );
     }
 
-    function testT198A_deployScriptRejectsExecutorMismatchForBothActionManagers() public {
-        ActionManagerTestFixture memory fixture = _actionManagerTestFixture();
-        MockLOVE20Protocols wrongExecutor = new MockLOVE20Protocols();
-        wrongExecutor.setVoteAddress(fixture.core.vote);
-        {
-            address manager =
-                _newMainActionManager(fixture, address(wrongExecutor), fixture.config.actionRecentRounds);
-            _expectActionExecutorMismatch(fixture, manager, "GROUP_ACTION_MAIN_MANAGER", "am");
-        }
-        {
-            address manager =
-                _newGovActionManager(fixture, address(wrongExecutor), fixture.config.actionRecentRounds);
-            _expectActionExecutorMismatch(fixture, manager, "GROUP_ACTION_GOV_MANAGER", "ag");
-        }
-    }
-
     function testT198B_deployScriptRejectsRecentRoundsMismatchForBothActionManagers() public {
         ActionManagerTestFixture memory fixture = _actionManagerTestFixture();
         {
             address manager = _newMainActionManager(
                 fixture,
-                fixture.dependencies.groupActionExecutor,
                 fixture.config.actionRecentRounds + 1
             );
             _expectRecentRoundsMismatch(fixture, manager, "GROUP_ACTION_MAIN_MANAGER", "am");
@@ -834,7 +812,6 @@ contract DeployGroupChatTest is TestBase {
         {
             address manager = _newGovActionManager(
                 fixture,
-                fixture.dependencies.groupActionExecutor,
                 fixture.config.actionRecentRounds + 1
             );
             _expectRecentRoundsMismatch(fixture, manager, "GROUP_ACTION_GOV_MANAGER", "ag");
@@ -849,11 +826,10 @@ contract DeployGroupChatTest is TestBase {
         fixture.core.vote = address(wrongSubmitVote);
         fixture.core.stake = address(wrongSubmitVote);
         fixture.core.launch = address(wrongSubmitVote);
-        MockLOVE20Protocols(fixture.dependencies.groupActionExecutor).setVoteAddress(address(wrongSubmitVote));
+        MockLOVE20Protocols(fixture.core.submit).setVoteAddress(address(wrongSubmitVote));
         {
             address manager = _newMainActionManager(
                 fixture,
-                fixture.dependencies.groupActionExecutor,
                 fixture.config.actionRecentRounds
             );
             _expectSubmitMismatch(fixture, manager, "GROUP_ACTION_MAIN_MANAGER", "am");
@@ -861,7 +837,6 @@ contract DeployGroupChatTest is TestBase {
         {
             address manager = _newGovActionManager(
                 fixture,
-                fixture.dependencies.groupActionExecutor,
                 fixture.config.actionRecentRounds
             );
             _expectSubmitMismatch(fixture, manager, "GROUP_ACTION_GOV_MANAGER", "ag");
@@ -939,7 +914,6 @@ contract DeployGroupChatTest is TestBase {
 
     function _newMainActionManager(
         ActionManagerTestFixture memory fixture,
-        address groupActionExecutorAddress,
         uint256 recentRounds
     ) internal returns (address) {
         return address(
@@ -948,7 +922,6 @@ contract DeployGroupChatTest is TestBase {
                 fixture.deployed.govVotedBanSource,
                 fixture.config.beforePostPlugin,
                 fixture.config.afterPostPlugin,
-                groupActionExecutorAddress,
                 recentRounds
             )
         );
@@ -956,7 +929,6 @@ contract DeployGroupChatTest is TestBase {
 
     function _newGovActionManager(
         ActionManagerTestFixture memory fixture,
-        address groupActionExecutorAddress,
         uint256 recentRounds
     ) internal returns (address) {
         return address(
@@ -965,7 +937,6 @@ contract DeployGroupChatTest is TestBase {
                 fixture.deployed.govVotedBanSource,
                 fixture.config.beforePostPlugin,
                 fixture.config.afterPostPlugin,
-                groupActionExecutorAddress,
                 recentRounds
             )
         );
@@ -986,17 +957,6 @@ contract DeployGroupChatTest is TestBase {
             fixture.config,
             fixture.deployed
         );
-    }
-
-    function _expectActionExecutorMismatch(
-        ActionManagerTestFixture memory fixture,
-        address manager,
-        string memory managerName,
-        string memory expectedTypeCode
-    ) internal {
-        string memory reason = string.concat(managerName, ": GROUP_ACTION_EXECUTOR_ADDRESS mismatch");
-        vm.expectRevert(abi.encodeWithSignature("Error(string)", reason));
-        _validateActionManagerBinding(fixture, manager, managerName, expectedTypeCode);
     }
 
     function _expectRecentRoundsMismatch(

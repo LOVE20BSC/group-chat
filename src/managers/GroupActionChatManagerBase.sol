@@ -3,19 +3,18 @@ pragma solidity =0.8.37;
 
 import {TokenManagerBase} from "./TokenManagerBase.sol";
 import {IGroupActionChatManager} from "../interfaces/managers/IGroupActionChatManager.sol";
-import {IGroupActionExecutor} from "@action/interfaces/IGroupActionExecutor.sol";
 import {ExecutorMode, ISubmit} from "@core/interfaces/ISubmit.sol";
 import {IVote} from "@core/interfaces/IVote.sol";
 import {Pagination} from "@libs/Pagination.sol";
 import {Strings} from "@openzeppelin/contracts/utils/Strings.sol";
 
 abstract contract GroupActionChatManagerBase is TokenManagerBase, IGroupActionChatManager {
-    address public immutable GROUP_ACTION_EXECUTOR_ADDRESS;
     uint256 public immutable RECENT_ROUNDS;
     address public immutable SUBMIT_ADDRESS;
 
     struct ManagedAction {
         address tokenAddress;
+        address executorAddress;
         uint256 actionId;
     }
 
@@ -38,6 +37,10 @@ abstract contract GroupActionChatManagerBase is TokenManagerBase, IGroupActionCh
         return (action.tokenAddress, action.actionId);
     }
 
+    function executorByGroupId(uint256 groupId) external view returns (address executorAddress) {
+        return _managedActionByGroupId[groupId].executorAddress;
+    }
+
     function groupIdByActionId(
         address tokenAddress,
         uint256 actionId
@@ -51,16 +54,14 @@ abstract contract GroupActionChatManagerBase is TokenManagerBase, IGroupActionCh
         address banSourceAddress,
         address beforePostPluginAddress,
         address afterPostPluginAddress,
-        address groupActionExecutorAddress,
         uint256 recentRounds
     ) TokenManagerBase(
         groupChatAddress,
         banSourceAddress,
         beforePostPluginAddress,
         afterPostPluginAddress,
-        IGroupActionExecutor(groupActionExecutorAddress).VOTE_ADDRESS()
+        _deriveRootVoteAddress(groupChatAddress)
     ) {
-        GROUP_ACTION_EXECUTOR_ADDRESS = groupActionExecutorAddress;
         RECENT_ROUNDS = recentRounds;
         SUBMIT_ADDRESS = IVote(VOTE_ADDRESS).SUBMIT_ADDRESS();
     }
@@ -148,10 +149,12 @@ abstract contract GroupActionChatManagerBase is TokenManagerBase, IGroupActionCh
     ) external view returns (bool) {
         ManagedAction storage action = _managedActionByGroupId[groupId];
         address tokenAddress = action.tokenAddress;
-        return tokenAddress != address(0) && _isActionSenderAllowed(tokenAddress, action.actionId, senderId);
+        return tokenAddress != address(0)
+            && _isActionSenderAllowed(groupId, tokenAddress, action.actionId, senderId);
     }
 
     function _isActionSenderAllowed(
+        uint256 groupId,
         address tokenAddress,
         uint256 actionId,
         uint256 senderId
@@ -163,14 +166,18 @@ abstract contract GroupActionChatManagerBase is TokenManagerBase, IGroupActionCh
     ) internal returns (uint256 groupId) {
         _checkLOVE20Token(tokenAddress);
         _checkNotManaged(_groupIdByActionId[tokenAddress][actionId]);
-        _checkExistingAction(tokenAddress, actionId);
+        address executorAddress = _checkExistingAction(tokenAddress, actionId);
 
         string memory symbol = _tokenNamePayload(tokenAddress);
         string memory action = Strings.toString(actionId);
         string memory payload = bytes(symbol).length == 0 ? action : string(abi.encodePacked(symbol, "_", action));
         groupId = _mintManagedGroupForPayload(payload);
         // forge-lint: disable-next-item(missing-events-access-control)
-        _managedActionByGroupId[groupId] = ManagedAction({tokenAddress: tokenAddress, actionId: actionId});
+        _managedActionByGroupId[groupId] = ManagedAction({
+            tokenAddress: tokenAddress,
+            executorAddress: executorAddress,
+            actionId: actionId
+        });
         // forge-lint: disable-next-item(missing-events-access-control)
         _groupIdByActionId[tokenAddress][actionId] = groupId;
         _actionIdsByTokenAddress[tokenAddress].push(actionId);
@@ -190,7 +197,7 @@ abstract contract GroupActionChatManagerBase is TokenManagerBase, IGroupActionCh
     function _checkExistingAction(
         address tokenAddress,
         uint256 actionId
-    ) internal view {
+    ) internal view returns (address executorAddress) {
         if (actionId == 0) {
             revert ActionNotExist(tokenAddress, actionId);
         }
@@ -200,15 +207,10 @@ abstract contract GroupActionChatManagerBase is TokenManagerBase, IGroupActionCh
             revert ActionNotExist(tokenAddress, actionId);
         }
 
-        (address executor, ExecutorMode executorMode) =
+        ExecutorMode executorMode;
+        (executorAddress, executorMode) =
             ISubmit(SUBMIT_ADDRESS).proposalExecutor(tokenAddress, actionId);
-        // Core identity and callback mode reject unrelated proposals. The join-token sentinel proves
-        // that this exact executor completed the action's business initialization callback.
-        if (
-            executor != GROUP_ACTION_EXECUTOR_ADDRESS || executorMode != ExecutorMode.Callback
-                || IGroupActionExecutor(GROUP_ACTION_EXECUTOR_ADDRESS).joinTokenAddress(tokenAddress, actionId)
-                    == address(0)
-        ) {
+        if (executorMode != ExecutorMode.Callback || executorAddress.code.length == 0) {
             revert ActionNotExist(tokenAddress, actionId);
         }
     }

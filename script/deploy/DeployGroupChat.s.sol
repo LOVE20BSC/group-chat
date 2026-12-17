@@ -91,7 +91,7 @@ contract DeployGroupChat is Script {
 
         vm.startBroadcast();
         _deployCore(deps, config, deployed);
-        _deployManagers(deps, config, deployed);
+        _deployManagers(config, deployed);
         vm.stopBroadcast();
 
         _validateDeployment(deps, core, config, deployed);
@@ -235,7 +235,6 @@ contract DeployGroupChat is Script {
     }
 
     function _deployManagers(
-        Dependencies memory deps,
         DeployConfig memory config,
         DeployedAddresses memory deployed
     ) internal {
@@ -261,7 +260,6 @@ contract DeployGroupChat is Script {
                 deployed.govVotedBanSource,
                 config.beforePostPlugin,
                 config.afterPostPlugin,
-                deps.groupActionExecutor,
                 config.actionRecentRounds
             )
         );
@@ -271,7 +269,6 @@ contract DeployGroupChat is Script {
                 deployed.govVotedBanSource,
                 config.beforePostPlugin,
                 config.afterPostPlugin,
-                deps.groupActionExecutor,
                 config.actionRecentRounds
             )
         );
@@ -400,10 +397,6 @@ contract DeployGroupChat is Script {
         DeployedAddresses memory deployed
     ) internal view {
         _validateManager(manager, managerName, expectedTypeCode, deps, core, config, deployed);
-        require(
-            IGroupActionChatManager(manager).GROUP_ACTION_EXECUTOR_ADDRESS() == deps.groupActionExecutor,
-            string.concat(managerName, ": GROUP_ACTION_EXECUTOR_ADDRESS mismatch")
-        );
         require(
             IGroupActionChatManager(manager).RECENT_ROUNDS() == config.actionRecentRounds,
             string.concat(managerName, ": RECENT_ROUNDS mismatch")

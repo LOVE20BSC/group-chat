@@ -11,8 +11,8 @@
 | 查询 | 阶段、sender、mention、分页 | 越界返回空页和真实总数，`limit = 0` 只取总数，reverse 按当前存储顺序 |
 | 社区主群（`tm`） | 余额与治理权 | 治理权为零时，余额 `0` 不满足 scope，`1` 个最小单位满足。正治理权也可独立满足，不要求参与 Action |
 | 社区治理群（`tg`） | 治理权 | 当前治理权大于零才满足 scope |
-| 链群行动主群（`am`）与治理群（`ag`） | 精确 Executor 绑定 | 满足 [行动绑定条件](04-autonomous-chat-managers.md#创建与固定配置) 才能激活。覆盖零 ID、超出 Proposal 总数、错 Executor、错模式和未初始化行动，统一回滚 `ActionNotExist`。[`TypedManagers.t.sol`](../../test/TypedManagers.t.sol) 的 `testT112`、`testT113B` 至 `testT113D` 确认绑定拒绝条件，`testT113F` 确认两个 Manager 的激活和映射相互独立 |
-| 链群行动主群（`am`） | 当前参与 | `joinInfo` 的 `groupId`、`ownAmount` 或 `providerAmount` 任一非零即满足参与分支。覆盖仅使用 Provider 额度、清空参与、加入轮未开放。见 `TypedManagers.t.sol` 的 `testT113A`、`testT113E`、`testT113G` |
+| 链群行动主群（`am`）与治理群（`ag`） | 提案 Executor 解析 | 激活时从 `Submit.proposalExecutor` 读取并记录该 action 的 executor；覆盖零 ID、超出 Proposal 总数和 `NoCallback` 模式，统一回滚 `ActionNotExist`。见 [激活条件](04-autonomous-chat-managers.md#创建与固定配置) 与 [`TypedManagers.t.sol`](../../test/TypedManagers.t.sol) 的 `testT112`、`testT113B` 至 `testT113D`；`testT113F` 确认两个 Manager 的激活和映射相互独立 |
+| 链群行动主群（`am`） | 当前参与 | 调用该群聊记录的执行器的 `isJoined`；自有或受资助参与量大于零即满足，加入轮未开放时为假。覆盖仅使用 Provider 额度、清空参与、加入轮未开放。见 `TypedManagers.t.sol` 的 `testT113A`、`testT113E`、`testT113G` |
 | 链群行动主群（`am`）与治理群（`ag`） | 近期投票 | 覆盖最近 `RECENT_ROUNDS` 轮的边界、Round 1 和投票窗口过期。`testT113H` 核对两个 Manager 的窗口边界，`RECENT_ROUNDS > 0` 由部署检查保证 |
 | 链群行动治理群（`ag`） | 参与资格隔离 | 仅当前参与、不含近期投票时不得发言；参与状态不构成 `ag` 资格 |
 | 所有者管理的群聊 | 成员名单与链群行动当前参与 | 仅名单型只查成员；组合源在名单命中或具体执行器的当前参与记录命中时通过；退出该链群的全部行动后失去当前参与分支，首次归属不单独提供资格 |
@@ -22,8 +22,8 @@
 | Manager | 激活、付款、NFT 持有 | 调用者支付，Manager 持有；失败整笔回滚；付款者不能取得管理权。重复激活同一 token/action 回 `AlreadyManaged(existingGroupId)`，由 `testT110_tokenMainManagerStoresTokenAndCombinesEligibility` 与 `testT112_groupActionChatManagerStoresParamsAndUsesRecentVotes` 的末段断言 |
 | Manager | 分页与映射 | Token/action 分页返回窗口和真实总数，正反向映射一致，批量映射保留缺失项零值，一个 Manager 可管理多个 Chat |
 | Manager | 名称 | `tm` / `tg` / `am` / `ag` 类型码、含 payload 的四位 hex 后缀、超长 payload 回退和最小名称空间均符合 [名称规则](04-autonomous-chat-managers.md#身份名称与发现)。八个候选名均已占用时回滚 `ManagerGroupNameUnavailable` |
-| Manager | Vote 派生路径 | 根代币的 Mint 与 GroupAction Executor 分别指向两套测试 Vote 时，`tm` / `tg` 取前者，`am` / `ag` 取后者。四个 Manager 的 getter 及派生的 Stake 地址均对应实际 Vote。见 `TypedManagers.t.sol::testT129_managerVotesDeriveFromRootTokenAndExecutor` |
-| 部署 | Vote、Submit 与 Executor 依赖 | 标准部署的四个 Manager 绑定同一套 Core。两个行动 Manager 的 Vote、Submit、Executor getter 及 `RECENT_ROUNDS` 分别通过实际地址复核。见 [`DeployGroupChat.t.sol`](../../test/DeployGroupChat.t.sol) 的 `testT193`、`testT198` 至 `testT198C`、`testT199` |
+| Manager | Vote 派生路径 | 四类 Manager 均经根代币的 `MINTER()` 与 Mint 的 `VOTE_ADDRESS()` 派生 Vote，不再读取 GroupActionExecutor 的 Vote。四个 Manager 的 getter 及派生的 Stake 地址均对应实际 Vote。见 `TypedManagers.t.sol::testT129_managerVotesDeriveFromRootToken` |
+| 部署 | Vote、Submit 与 RECENT_ROUNDS | 标准部署的四个 Manager 使用同一套 Core 的 Vote；两个行动 Manager 的 Vote 与 Submit 由根代币路径派生，`RECENT_ROUNDS` 在部署后复核。见 [`DeployGroupChat.t.sol`](../../test/DeployGroupChat.t.sol) 的 `testT193`、`testT198`、`testT198B`、`testT198C`、`testT199` |
 | 部署 | Core Submit 兼容性 | 对照 [部署说明](../../script/deploy/README.md) 中 Submit 兼容性校验要求，覆盖预期的 `ProposalNotFound` typed revert、返回不兼容、缺失入口及 RPC 响应格式。见 `DeployGroupChat.t.sol` 的 `testT194` 至 `testT196` 和 [`deploy_scripts_test.py`](../../test/deploy_scripts_test.py) |
 | 部署 | 合约数量与配置 | 部署 `TokenMainManager`、`TokenGovManager`、`GroupActionMainManager` 与 `GroupActionGovManager`；名称长度、内容上限、提及上限、依赖代码与地址关系由部署脚本检查 |
 

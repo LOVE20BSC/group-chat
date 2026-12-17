@@ -2,11 +2,7 @@
 pragma solidity =0.8.37;
 
 import {TokenManagerBase} from "./TokenManagerBase.sol";
-import {IGroupChat} from "../interfaces/IGroupChat.sol";
 import {ITokenScopeManagerBase} from "../interfaces/managers/ITokenScopeManagerBase.sol";
-import {ILOVE20Token} from "@core/interfaces/ILOVE20Token.sol";
-import {IMemberNFT} from "@core/interfaces/IMemberNFT.sol";
-import {IMint} from "@core/interfaces/IMint.sol";
 import {IStake} from "@core/interfaces/IStake.sol";
 import {Pagination} from "@libs/Pagination.sol";
 
@@ -87,12 +83,5 @@ abstract contract TokenScopeManagerBase is TokenManagerBase, ITokenScopeManagerB
             groupId: groupId,
             operator: msg.sender
         });
-    }
-
-    function _deriveRootVoteAddress(address groupChatAddress) internal view returns (address) {
-        address memberNFTAddress = IGroupChat(groupChatAddress).GROUP_ADDRESS();
-        address rootTokenAddress = IMemberNFT(memberNFTAddress).LOVE20_TOKEN_ADDRESS();
-        address minterAddress = ILOVE20Token(rootTokenAddress).MINTER();
-        return IMint(minterAddress).VOTE_ADDRESS();
     }
 }
