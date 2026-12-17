@@ -431,7 +431,7 @@ contract TypedManagersTest is GroupChatFixture {
         MockLOVE20Protocols groupActionExecutor = new MockLOVE20Protocols();
         MockLOVE20Protocols otherExecutor = new MockLOVE20Protocols();
         address token = address(core);
-        core.setActionsCount(token, 4);
+        core.setActionsCount(token, 5);
         _setRootMinter(address(core));
         GroupActionMainManager manager = new GroupActionMainManager(
             address(chat),
@@ -446,6 +446,12 @@ contract TypedManagersTest is GroupChatFixture {
             abi.encodeWithSelector(IGroupActionChatManagerErrors.ActionNotExist.selector, token, uint256(1))
         );
         manager.activate(token, 1);
+
+        core.setProposalExecutor(token, 5, address(0xBEEF), ExecutorMode.Callback);
+        vm.expectRevert(
+            abi.encodeWithSelector(IGroupActionChatManagerErrors.ActionNotExist.selector, token, uint256(5))
+        );
+        manager.activate(token, 5);
 
         core.setProposalExecutor(token, 2, address(otherExecutor), ExecutorMode.Callback);
         otherExecutor.setCurrentJoinRound(7);

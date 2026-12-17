@@ -11,7 +11,7 @@
 | 查询 | 阶段、sender、mention、分页 | 越界返回空页和真实总数，`limit = 0` 只取总数，reverse 按当前存储顺序 |
 | 社区主群（`tm`） | 余额与治理权 | 治理权为零时，余额 `0` 不满足 scope，`1` 个最小单位满足。正治理权也可独立满足，不要求参与 Action |
 | 社区治理群（`tg`） | 治理权 | 当前治理权大于零才满足 scope |
-| 链群行动主群（`am`）与治理群（`ag`） | 提案 Executor 解析 | 激活时从 `Submit.proposalExecutor` 读取并记录该 action 的 executor；覆盖零 ID、超出 Proposal 总数和 `NoCallback` 模式，统一回滚 `ActionNotExist`。见 [激活条件](04-autonomous-chat-managers.md#创建与固定配置) 与 [`TypedManagers.t.sol`](../../test/TypedManagers.t.sol) 的 `testT112`、`testT113B` 至 `testT113D`；`testT113F` 确认两个 Manager 的激活和映射相互独立 |
+| 链群行动主群（`am`）与治理群（`ag`） | 提案 Executor 解析 | 激活时从 `Submit.proposalExecutor` 读取并记录该 action 的 executor；覆盖零 ID、超出 Proposal 总数、`NoCallback` 模式和无代码 executor，统一回滚 `ActionNotExist`。见 [激活条件](04-autonomous-chat-managers.md#创建与固定配置) 与 [`TypedManagers.t.sol`](../../test/TypedManagers.t.sol) 的 `testT112`、`testT113B` 至 `testT113D`；`testT113F` 确认两个 Manager 的激活和映射相互独立 |
 | 链群行动主群（`am`） | 当前参与 | 调用该群聊记录的执行器的 `isJoined`；自有或受资助参与量大于零即满足，加入轮未开放时为假。覆盖仅使用 Provider 额度、清空参与、加入轮未开放。见 `TypedManagers.t.sol` 的 `testT113A`、`testT113E`、`testT113G` |
 | 链群行动主群（`am`）与治理群（`ag`） | 近期投票 | 覆盖最近 `RECENT_ROUNDS` 轮的边界、Round 1 和投票窗口过期。`testT113H` 核对两个 Manager 的窗口边界，`RECENT_ROUNDS > 0` 由部署检查保证 |
 | 链群行动治理群（`ag`） | 参与资格隔离 | 仅当前参与、不含近期投票时不得发言；参与状态不构成 `ag` 资格 |
