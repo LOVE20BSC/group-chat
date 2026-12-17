@@ -148,15 +148,11 @@ abstract contract GroupActionChatManagerBase is TokenManagerBase, IGroupActionCh
         uint256 senderId
     ) external view returns (bool) {
         ManagedAction storage action = _managedActionByGroupId[groupId];
-        address tokenAddress = action.tokenAddress;
-        return tokenAddress != address(0)
-            && _isActionSenderAllowed(groupId, tokenAddress, action.actionId, senderId);
+        return action.tokenAddress != address(0) && _isActionSenderAllowed(action, senderId);
     }
 
     function _isActionSenderAllowed(
-        uint256 groupId,
-        address tokenAddress,
-        uint256 actionId,
+        ManagedAction storage action,
         uint256 senderId
     ) internal view virtual returns (bool);
 

@@ -301,7 +301,7 @@ contract MockLOVE20Protocols {
         address tokenAddress,
         uint256 actionId,
         uint256 memberId
-    ) external view returns (bool) {
+    ) external view returns (bool joined) {
         if (_currentJoinRound == 0) {
             return false;
         }

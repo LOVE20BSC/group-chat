@@ -662,16 +662,13 @@ contract DeployGroupChatTest is TestBase {
     }
 
     function testT193_managerExposesActualVoteAndSubmitBindings() public {
-        (
-            MockLOVE20Group memberNFT,
-            MockPhase phase,
-            MockLOVE20Protocols vote,
-            MockLOVE20Protocols groupActionExecutor
-        ) = _dependencies();
+        MockLOVE20Group memberNFT;
+        MockPhase phase;
+        MockLOVE20Protocols vote;
+        (memberNFT, phase, vote, ) = _dependencies();
         MockLOVE20Protocols submit = new MockLOVE20Protocols();
         vote.setSubmitAddress(address(submit));
         GroupChat chat = new GroupChat(address(new GroupAdmin(address(memberNFT), 20)), address(phase));
-        assertTrue(address(groupActionExecutor) != address(0));
 
         IGroupActionChatManager[2] memory managers = [
             IGroupActionChatManager(

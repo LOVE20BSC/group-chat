@@ -25,11 +25,9 @@ contract GroupActionGovManager is GroupActionChatManagerBase {
     }
 
     function _isActionSenderAllowed(
-        uint256,
-        address tokenAddress,
-        uint256 actionId,
+        ManagedAction storage action,
         uint256 senderId
     ) internal view override returns (bool) {
-        return _hasRecentActionVote(tokenAddress, actionId, senderId);
+        return _hasRecentActionVote(action.tokenAddress, action.actionId, senderId);
     }
 }

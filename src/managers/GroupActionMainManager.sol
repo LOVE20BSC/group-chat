@@ -26,14 +26,12 @@ contract GroupActionMainManager is GroupActionChatManagerBase {
     }
 
     function _isActionSenderAllowed(
-        uint256 groupId,
-        address tokenAddress,
-        uint256 actionId,
+        ManagedAction storage action,
         uint256 senderId
     ) internal view override returns (bool) {
-        return _hasRecentActionVote(tokenAddress, actionId, senderId)
-            || IGroupActionExecutor(_managedActionByGroupId[groupId].executorAddress).isJoined(
-                tokenAddress, actionId, senderId
+        return _hasRecentActionVote(action.tokenAddress, action.actionId, senderId)
+            || IGroupActionExecutor(action.executorAddress).isJoined(
+                action.tokenAddress, action.actionId, senderId
             );
     }
 }
