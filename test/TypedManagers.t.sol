@@ -279,6 +279,8 @@ contract TypedManagersTest is GroupChatFixture {
         _assertGroupActionChatActivated(
             vm.getRecordedLogs(), address(govManager), token, 42, govGroupId, address(this)
         );
+        assertEq(mainManager.executorByGroupId(mainGroupId), address(executor));
+        assertEq(govManager.executorByGroupId(govGroupId), address(executor));
         assertTrue(mainGroupId != govGroupId);
         _assertManagedActionDuplicate(mainManager, token, 42, mainGroupId);
         _assertManagedActionDuplicate(govManager, token, 42, govGroupId);
