@@ -24,6 +24,7 @@ interface IGovVotedBanSourceErrors {
         uint256 targetSenderId,
         uint256 voterId
     );
+    error DuplicateMemberId(uint256 memberId);
     error NotMemberOwner(uint256 memberId);
 }
 
@@ -71,7 +72,8 @@ interface IGovVotedBanSource is IPostBanSource, IGovVotedBanSourceErrors, IGovVo
 
     function clearVoteByTargetSenderId(uint256 groupId, uint256 targetSenderId, uint256 voterId) external;
 
-    function refreshVoteByTargetSenderId(uint256 groupId, uint256 targetSenderId, uint256 voterId) external;
+    function refreshVotesByTargetSenderId(uint256 groupId, uint256 targetSenderId, uint256[] calldata voterIds)
+        external;
 
     function voteWeightsBySenderIdsByVoterId(uint256 groupId, uint256[] calldata senderIds, uint256 voterId)
         external

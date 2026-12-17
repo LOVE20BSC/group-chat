@@ -59,8 +59,24 @@ contract GovVotedBanSource is IGovVotedBanSource {
         _clearSenderIdVote(groupId, targetSenderId, voterId);
     }
 
-    function refreshVoteByTargetSenderId(uint256 groupId, uint256 targetSenderId, uint256 voterId) external {
-        _refreshSenderIdVote(groupId, targetSenderId, voterId);
+    function refreshVotesByTargetSenderId(uint256 groupId, uint256 targetSenderId, uint256[] calldata voterIds)
+        external
+    {
+        _checkTargetSenderId(targetSenderId);
+        uint256 voterCount = voterIds.length;
+        for (uint256 i = 0; i < voterCount; i++) {
+            for (uint256 j = 0; j < i; j++) {
+                if (voterIds[j] == voterIds[i]) {
+                    revert DuplicateMemberId(voterIds[i]);
+                }
+            }
+        }
+
+        address source = _sourceOrRevert(groupId);
+        uint256 totalWeight = _totalVoteWeightOrRevert(source, groupId);
+        for (uint256 i = 0; i < voterCount; i++) {
+            _refreshVote(groupId, targetSenderId, voterIds[i], source, totalWeight);
+        }
     }
 
     function voteWeightsBySenderIdsByVoterId(uint256 groupId, uint256[] calldata senderIds, uint256 voterId)
@@ -239,31 +255,24 @@ contract GovVotedBanSource is IGovVotedBanSource {
         return true;
     }
 
-    function _refreshSenderIdVote(uint256 groupId, uint256 targetSenderId, uint256 voterId) internal {
-        if (!_refreshVoteIfFound(groupId, targetSenderId, voterId)) {
-            revert VoteNotFound(groupId, targetSenderId, voterId);
-        }
-    }
-
-    function _refreshVoteIfFound(uint256 groupId, uint256 targetSenderId, uint256 voterId)
-        internal
-        returns (bool found)
-    {
-        _checkTargetSenderId(targetSenderId);
-        address source = _sourceOrRevert(groupId);
-        uint256 totalWeight = _totalVoteWeightOrRevert(source, groupId);
-
+    function _refreshVote(
+        uint256 groupId,
+        uint256 targetSenderId,
+        uint256 voterId,
+        address source,
+        uint256 totalWeight
+    ) internal {
         ChatState storage state = _chatState[groupId];
         TargetState storage target = _targetState(state, targetSenderId);
         VoteState storage vote = target.votes[voterId];
         if (vote.settledWeight == 0) {
-            return false;
+            revert VoteNotFound(groupId, targetSenderId, voterId);
         }
 
         uint256 weight = _voteWeightOrRevert(source, groupId, voterId);
         if (weight == vote.settledWeight) {
             _syncBanList(state, groupId, targetSenderId, totalWeight, target.supportWeight, target.opposeWeight);
-            return true;
+            return;
         }
 
         bool prevSupportBan = vote.supportBan;
@@ -274,7 +283,7 @@ contract GovVotedBanSource is IGovVotedBanSource {
             _settleVote(
                 state, groupId, targetSenderId, voterId, false, 0, prevSupportBan, prevSettledWeight, totalWeight
             );
-            return true;
+            return;
         }
 
         _addWeight(target, prevSupportBan, weight);
@@ -282,7 +291,6 @@ contract GovVotedBanSource is IGovVotedBanSource {
         _settleVote(
             state, groupId, targetSenderId, voterId, prevSupportBan, weight, prevSupportBan, prevSettledWeight, totalWeight
         );
-        return true;
     }
 
     function _settleVote(

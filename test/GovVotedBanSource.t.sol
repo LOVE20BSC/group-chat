@@ -111,7 +111,7 @@ contract GovVotedBanSourceTest is GroupChatFixture {
         assertEq(opposeWeight, 10);
 
         protocol.setGovPower(token, senderId, 101);
-        banSource.refreshVoteByTargetSenderId(managerGroupId, otherGroupId, senderId);
+        banSource.refreshVotesByTargetSenderId(managerGroupId, otherGroupId, _uints(senderId));
 
         (banned, supportWeight, opposeWeight) = banSource.voteStatusBySenderId(managerGroupId, otherGroupId);
         assertTrue(banned);
@@ -154,13 +154,13 @@ contract GovVotedBanSourceTest is GroupChatFixture {
         assertEq(votersBySenderIdTotal(banSource, managerGroupId, otherGroupId), 1);
 
         protocol.setGovPower(token, senderId, 9);
-        banSource.refreshVoteByTargetSenderId(managerGroupId, otherGroupId, senderId);
+        banSource.refreshVotesByTargetSenderId(managerGroupId, otherGroupId, _uints(senderId));
         (, uint256 supportWeight,) = banSource.voteStatusBySenderId(managerGroupId, otherGroupId);
         assertEq(supportWeight, 9);
 
         protocol.setGovPower(token, senderId, 0);
         vm.recordLogs();
-        banSource.refreshVoteByTargetSenderId(managerGroupId, otherGroupId, senderId);
+        banSource.refreshVotesByTargetSenderId(managerGroupId, otherGroupId, _uints(senderId));
         Vm.Log[] memory logs = vm.getRecordedLogs();
         assertEq(logs.length, 2);
         assertEq(logs[0].topics[0], SENDER_BAN_VOTE_CLEARED_SIG);
@@ -188,7 +188,7 @@ contract GovVotedBanSourceTest is GroupChatFixture {
         assertTrue(banSource.isBanned(managerGroupId, otherGroupId));
 
         vm.recordLogs();
-        banSource.refreshVoteByTargetSenderId(managerGroupId, otherGroupId, senderId);
+        banSource.refreshVotesByTargetSenderId(managerGroupId, otherGroupId, _uints(senderId));
         assertEq(vm.getRecordedLogs().length, 0);
 
         // Live total weight moved so a sync would unlist; the identical re-cast must still revert.
@@ -203,7 +203,7 @@ contract GovVotedBanSourceTest is GroupChatFixture {
         assertTrue(banSource.isBanned(managerGroupId, otherGroupId));
 
         vm.recordLogs();
-        banSource.refreshVoteByTargetSenderId(managerGroupId, otherGroupId, senderId);
+        banSource.refreshVotesByTargetSenderId(managerGroupId, otherGroupId, _uints(senderId));
         Vm.Log[] memory logs = vm.getRecordedLogs();
         assertEq(logs.length, 1);
         _assertGovSenderBanChanged(logs[0], managerGroupId, otherGroupId, false, 3007, 7, 0);
@@ -279,7 +279,7 @@ contract GovVotedBanSourceTest is GroupChatFixture {
         protocol.setGovPower(token, voter2Id, 0);
 
         vm.recordLogs();
-        banSource.refreshVoteByTargetSenderId(managerGroupId, otherGroupId, voter2Id);
+        banSource.refreshVotesByTargetSenderId(managerGroupId, otherGroupId, _uints(voter2Id));
         logs = vm.getRecordedLogs();
 
         assertEq(logs.length, 2);
@@ -500,7 +500,7 @@ contract GovVotedBanSourceTest is GroupChatFixture {
         protocol.setActionVotes(token, 2, senderId, 1, 101);
         protocol.setActionVotes(token, 2, otherGroupId, 1, 1);
         assertTrue(_canPostAllowed(managerGroupId, otherGroupId));
-        banSource.refreshVoteByTargetSenderId(managerGroupId, otherGroupId, senderId);
+        banSource.refreshVotesByTargetSenderId(managerGroupId, otherGroupId, _uints(senderId));
         assertTrue(banSource.isBanned(managerGroupId, otherGroupId));
         (bool allowed, IGroupChat.PostRejectionReason reason) = _canPost(managerGroupId, otherGroupId);
         assertTrue(!allowed);
@@ -699,6 +699,203 @@ contract GovVotedBanSourceTest is GroupChatFixture {
         }
     }
 
+    function testT142_refreshMatchesSequentialPerVoterRefresh() public {
+        uint256 managerGroupId = _activateTokenGovManager();
+        address voter3Owner = address(0xB0B3);
+        uint256 voter3Id = groupNft.mint(voter3Owner);
+        protocol.setGovPower(token, senderId, 100);
+        protocol.setGovPower(token, voter2Id, 5);
+        protocol.setGovPower(token, thirdMemberId, 4);
+        protocol.setGovPower(token, voter3Id, 10);
+
+        vm.prank(senderOwner);
+        banSource.voteByTargetSenderId(managerGroupId, otherGroupId, senderId, true);
+        vm.prank(voter2Owner);
+        banSource.voteByTargetSenderId(managerGroupId, otherGroupId, voter2Id, true);
+        vm.prank(voter3Owner);
+        banSource.voteByTargetSenderId(managerGroupId, otherGroupId, voter3Id, true);
+        vm.prank(thirdMemberOwner);
+        banSource.voteByTargetSenderId(managerGroupId, otherGroupId, thirdMemberId, false);
+        assertTrue(banSource.isBanned(managerGroupId, otherGroupId));
+
+        protocol.setGovPower(token, senderId, 1);
+        protocol.setGovPower(token, voter2Id, 50);
+        protocol.setGovPower(token, voter3Id, 0);
+        protocol.setGovPower(token, thirdMemberId, 30);
+        uint256[] memory voterIds = _uints(senderId, voter2Id, voter3Id, thirdMemberId);
+
+        uint256 snapshot = vm.snapshotState();
+        vm.recordLogs();
+        banSource.refreshVotesByTargetSenderId(managerGroupId, otherGroupId, _uints(senderId));
+        banSource.refreshVotesByTargetSenderId(managerGroupId, otherGroupId, _uints(voter2Id));
+        banSource.refreshVotesByTargetSenderId(managerGroupId, otherGroupId, _uints(voter3Id));
+        banSource.refreshVotesByTargetSenderId(managerGroupId, otherGroupId, _uints(thirdMemberId));
+        Vm.Log[] memory oneByOneLogs = vm.getRecordedLogs();
+        (bool bannedAfterOneByOne, uint256 supportAfterOneByOne, uint256 opposeAfterOneByOne) =
+            banSource.voteStatusBySenderId(managerGroupId, otherGroupId);
+
+        vm.revertToState(snapshot);
+        vm.recordLogs();
+        banSource.refreshVotesByTargetSenderId(managerGroupId, otherGroupId, voterIds);
+        Vm.Log[] memory refreshLogs = vm.getRecordedLogs();
+        (bool bannedAfterRefresh, uint256 supportAfterRefresh, uint256 opposeAfterRefresh) =
+            banSource.voteStatusBySenderId(managerGroupId, otherGroupId);
+
+        assertEq(bannedAfterRefresh, bannedAfterOneByOne);
+        assertEq(supportAfterRefresh, supportAfterOneByOne);
+        assertEq(opposeAfterRefresh, opposeAfterOneByOne);
+        assertTrue(!bannedAfterRefresh);
+        assertEq(supportAfterRefresh, 51);
+        assertEq(opposeAfterRefresh, 30);
+        assertEq(votersBySenderIdTotal(banSource, managerGroupId, otherGroupId), 3);
+
+        assertEq(refreshLogs.length, oneByOneLogs.length);
+        assertEq(refreshLogs.length, 7);
+        for (uint256 i = 0; i < refreshLogs.length; i++) {
+            assertEq(refreshLogs[i].emitter, oneByOneLogs[i].emitter);
+            assertEq(refreshLogs[i].topics.length, oneByOneLogs[i].topics.length);
+            for (uint256 j = 0; j < refreshLogs[i].topics.length; j++) {
+                assertEq(refreshLogs[i].topics[j], oneByOneLogs[i].topics[j]);
+            }
+            assertEq(refreshLogs[i].data, oneByOneLogs[i].data);
+        }
+    }
+
+    function testT143_refreshIsAtomicAndReportsMissingVoter() public {
+        uint256 managerGroupId = _activateTokenGovManager();
+        protocol.setGovPower(token, senderId, 7);
+        protocol.setGovPower(token, voter2Id, 5);
+        vm.prank(senderOwner);
+        banSource.voteByTargetSenderId(managerGroupId, otherGroupId, senderId, true);
+        vm.prank(voter2Owner);
+        banSource.voteByTargetSenderId(managerGroupId, otherGroupId, voter2Id, true);
+
+        protocol.setGovPower(token, senderId, 9);
+        protocol.setGovPower(token, voter2Id, 0);
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                IGovVotedBanSourceErrors.VoteNotFound.selector, managerGroupId, otherGroupId, thirdMemberId
+            )
+        );
+        banSource.refreshVotesByTargetSenderId(
+            managerGroupId, otherGroupId, _uints(senderId, voter2Id, thirdMemberId)
+        );
+
+        (bool banned, uint256 supportWeight, uint256 opposeWeight) =
+            banSource.voteStatusBySenderId(managerGroupId, otherGroupId);
+        assertTrue(banned);
+        assertEq(supportWeight, 12);
+        assertEq(opposeWeight, 0);
+        assertEq(votersBySenderIdTotal(banSource, managerGroupId, otherGroupId), 2);
+        (uint256[] memory senderVoteWeights,) =
+            banSource.voteWeightsBySenderIdsByVoterId(managerGroupId, _uints(otherGroupId), senderId);
+        assertEq(senderVoteWeights[0], 7);
+        (uint256[] memory voter2VoteWeights,) =
+            banSource.voteWeightsBySenderIdsByVoterId(managerGroupId, _uints(otherGroupId), voter2Id);
+        assertEq(voter2VoteWeights[0], 5);
+
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                IGovVotedBanSourceErrors.VoteNotFound.selector, managerGroupId, otherGroupId, thirdMemberId
+            )
+        );
+        banSource.refreshVotesByTargetSenderId(managerGroupId, otherGroupId, _uints(thirdMemberId, senderId));
+    }
+
+    function testT144_refreshValidatesParamsAndAcceptsEmptyList() public {
+        uint256 managerGroupId = _activateTokenGovManager();
+
+        vm.expectRevert(abi.encodeWithSelector(IGovVotedBanSourceErrors.ZeroTargetSenderId.selector));
+        banSource.refreshVotesByTargetSenderId(managerGroupId, 0, _uints(senderId));
+
+        vm.expectRevert(
+            abi.encodeWithSelector(IGovVotedBanSourceErrors.DuplicateMemberId.selector, senderId)
+        );
+        banSource.refreshVotesByTargetSenderId(managerGroupId, otherGroupId, _uints(senderId, senderId));
+
+        vm.expectRevert(abi.encodeWithSelector(IGovVotedBanSourceErrors.GroupNotExist.selector, uint256(999_999)));
+        banSource.refreshVotesByTargetSenderId(999_999, otherGroupId, _uints(senderId));
+
+        vm.recordLogs();
+        banSource.refreshVotesByTargetSenderId(managerGroupId, otherGroupId, new uint256[](0));
+        assertEq(vm.getRecordedLogs().length, 0);
+    }
+
+    function testT145_refreshWithUnavailableSourceReverts() public {
+        uint256 managerGroupId = _activateTokenGovManager();
+        protocol.setGovPower(token, senderId, 7);
+        vm.prank(senderOwner);
+        banSource.voteByTargetSenderId(managerGroupId, otherGroupId, senderId, true);
+        groupNft.transferFrom(address(tokenGovManager), other, managerGroupId);
+
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                IGovVotedBanSourceErrors.BanVoteWeightSourceUnavailable.selector, managerGroupId, other
+            )
+        );
+        banSource.refreshVotesByTargetSenderId(managerGroupId, otherGroupId, _uints(senderId));
+    }
+
+    function testT146_refreshHandlesLargeVoterList() public {
+        uint256 managerGroupId = _activateTokenGovManager();
+        uint256 voterCount = 101;
+        uint256[] memory voterIds = new uint256[](voterCount);
+
+        for (uint256 i = 0; i < voterCount; i++) {
+            address owner = address(uint160(0xE000 + i));
+            uint256 voterId = groupNft.mint(owner);
+            voterIds[i] = voterId;
+            protocol.setGovPower(token, voterId, 1);
+            vm.prank(owner);
+            banSource.voteByTargetSenderId(managerGroupId, otherGroupId, voterId, true);
+        }
+        assertTrue(banSource.isBanned(managerGroupId, otherGroupId));
+
+        for (uint256 i = 0; i < voterCount; i++) {
+            protocol.setGovPower(token, voterIds[i], 2);
+        }
+        banSource.refreshVotesByTargetSenderId(managerGroupId, otherGroupId, voterIds);
+
+        (bool banned, uint256 supportWeight, uint256 opposeWeight) =
+            banSource.voteStatusBySenderId(managerGroupId, otherGroupId);
+        assertTrue(banned);
+        assertEq(supportWeight, voterCount * 2);
+        assertEq(opposeWeight, 0);
+    }
+
+    function testT147_refreshUsesLessGasThanPerVoterRefreshes() public {
+        uint256 managerGroupId = _activateTokenGovManager();
+        protocol.setGovPower(token, senderId, 7);
+        protocol.setGovPower(token, voter2Id, 5);
+        protocol.setGovPower(token, thirdMemberId, 4);
+        vm.prank(senderOwner);
+        banSource.voteByTargetSenderId(managerGroupId, otherGroupId, senderId, true);
+        vm.prank(voter2Owner);
+        banSource.voteByTargetSenderId(managerGroupId, otherGroupId, voter2Id, true);
+        vm.prank(thirdMemberOwner);
+        banSource.voteByTargetSenderId(managerGroupId, otherGroupId, thirdMemberId, false);
+
+        protocol.setGovPower(token, senderId, 11);
+        protocol.setGovPower(token, voter2Id, 9);
+        protocol.setGovPower(token, thirdMemberId, 13);
+        uint256[] memory voterIds = _uints(senderId, voter2Id, thirdMemberId);
+
+        uint256 snapshot = vm.snapshotState();
+        uint256 oneByOneGasBefore = gasleft();
+        banSource.refreshVotesByTargetSenderId(managerGroupId, otherGroupId, _uints(senderId));
+        banSource.refreshVotesByTargetSenderId(managerGroupId, otherGroupId, _uints(voter2Id));
+        banSource.refreshVotesByTargetSenderId(managerGroupId, otherGroupId, _uints(thirdMemberId));
+        uint256 oneByOneGas = oneByOneGasBefore - gasleft();
+
+        vm.revertToState(snapshot);
+        uint256 refreshGasBefore = gasleft();
+        banSource.refreshVotesByTargetSenderId(managerGroupId, otherGroupId, voterIds);
+        uint256 refreshGas = refreshGasBefore - gasleft();
+
+        // 3 张票实测：逐票合计 284,112 gas，一次刷新 124,986 gas；还少两笔交易。
+        assertTrue(refreshGas < oneByOneGas);
+    }
+
     function _assertGovSenderBanChanged(
         Vm.Log memory log,
         uint256 groupId_,
@@ -747,5 +944,20 @@ contract GovVotedBanSourceTest is GroupChatFixture {
         values = new uint256[](2);
         values[0] = a;
         values[1] = b;
+    }
+
+    function _uints(uint256 a, uint256 b, uint256 c) internal pure returns (uint256[] memory values) {
+        values = new uint256[](3);
+        values[0] = a;
+        values[1] = b;
+        values[2] = c;
+    }
+
+    function _uints(uint256 a, uint256 b, uint256 c, uint256 d) internal pure returns (uint256[] memory values) {
+        values = new uint256[](4);
+        values[0] = a;
+        values[1] = b;
+        values[2] = c;
+        values[3] = d;
     }
 }

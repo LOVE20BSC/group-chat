@@ -57,8 +57,10 @@ contract BanVoteHandler {
 
     function refresh(uint256 targetSeed, uint256 voterSeed, uint256 weight) external {
         uint256 voter = voters[voterSeed % 3];
+        uint256[] memory voterIds = new uint256[](1);
+        voterIds[0] = voter;
         protocol.setGovPower(token, voter, weight % 20);
-        try source.refreshVoteByTargetSenderId(groupId, targets[targetSeed % 3], voter) {} catch {}
+        try source.refreshVotesByTargetSenderId(groupId, targets[targetSeed % 3], voterIds) {} catch {}
     }
 
     function clear(uint256 targetSeed, uint256 voterSeed) external {

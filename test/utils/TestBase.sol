@@ -21,6 +21,8 @@ interface Vm {
     function roll(uint256) external;
     function recordLogs() external;
     function getRecordedLogs() external returns (Log[] memory);
+    function snapshotState() external returns (uint256);
+    function revertToState(uint256) external returns (bool);
     function toString(uint256 value) external pure returns (string memory);
 }
 
