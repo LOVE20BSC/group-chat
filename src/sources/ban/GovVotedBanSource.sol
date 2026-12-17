@@ -75,7 +75,12 @@ contract GovVotedBanSource is IGovVotedBanSource {
         address source = _sourceOrRevert(groupId);
         uint256 totalWeight = _totalVoteWeightOrRevert(source, groupId);
         for (uint256 i = 0; i < voterCount; i++) {
-            _refreshVote(groupId, targetSenderId, voterIds[i], source, totalWeight);
+            _refreshVote(groupId, targetSenderId, voterIds[i], source);
+        }
+        if (voterCount != 0) {
+            ChatState storage state = _chatState[groupId];
+            TargetState storage target = _targetState(state, targetSenderId);
+            _syncBanList(state, groupId, targetSenderId, totalWeight, target.supportWeight, target.opposeWeight);
         }
     }
 
@@ -222,9 +227,8 @@ contract GovVotedBanSource is IGovVotedBanSource {
         _addWeight(target, supportBan, weight);
         vote.supportBan = supportBan;
         vote.settledWeight = weight;
-        _settleVote(
-            state, groupId, targetSenderId, voterId, supportBan, weight, prevSupportBan, prevSettledWeight, totalWeight
-        );
+        _settleVote(state, groupId, targetSenderId, voterId, supportBan, weight, prevSupportBan, prevSettledWeight);
+        _syncBanList(state, groupId, targetSenderId, totalWeight, target.supportWeight, target.opposeWeight);
         return true;
     }
 
@@ -249,9 +253,8 @@ contract GovVotedBanSource is IGovVotedBanSource {
         bool prevSupportBan = vote.supportBan;
         uint256 prevSettledWeight = vote.settledWeight;
         _removeVote(state, target, targetSenderId, voterId);
-        _settleVote(
-            state, groupId, targetSenderId, voterId, false, 0, prevSupportBan, prevSettledWeight, totalWeight
-        );
+        _settleVote(state, groupId, targetSenderId, voterId, false, 0, prevSupportBan, prevSettledWeight);
+        _syncBanList(state, groupId, targetSenderId, totalWeight, target.supportWeight, target.opposeWeight);
         return true;
     }
 
@@ -259,8 +262,7 @@ contract GovVotedBanSource is IGovVotedBanSource {
         uint256 groupId,
         uint256 targetSenderId,
         uint256 voterId,
-        address source,
-        uint256 totalWeight
+        address source
     ) internal {
         ChatState storage state = _chatState[groupId];
         TargetState storage target = _targetState(state, targetSenderId);
@@ -271,7 +273,6 @@ contract GovVotedBanSource is IGovVotedBanSource {
 
         uint256 weight = _voteWeightOrRevert(source, groupId, voterId);
         if (weight == vote.settledWeight) {
-            _syncBanList(state, groupId, targetSenderId, totalWeight, target.supportWeight, target.opposeWeight);
             return;
         }
 
@@ -280,17 +281,13 @@ contract GovVotedBanSource is IGovVotedBanSource {
         _removeWeight(target, vote.supportBan, vote.settledWeight);
         if (weight == 0) {
             _removeVoteAfterWeightRemoved(state, target, targetSenderId, voterId);
-            _settleVote(
-                state, groupId, targetSenderId, voterId, false, 0, prevSupportBan, prevSettledWeight, totalWeight
-            );
+            _settleVote(state, groupId, targetSenderId, voterId, false, 0, prevSupportBan, prevSettledWeight);
             return;
         }
 
         _addWeight(target, prevSupportBan, weight);
         vote.settledWeight = weight;
-        _settleVote(
-            state, groupId, targetSenderId, voterId, prevSupportBan, weight, prevSupportBan, prevSettledWeight, totalWeight
-        );
+        _settleVote(state, groupId, targetSenderId, voterId, prevSupportBan, weight, prevSupportBan, prevSettledWeight);
     }
 
     function _settleVote(
@@ -301,8 +298,7 @@ contract GovVotedBanSource is IGovVotedBanSource {
         bool supportBan,
         uint256 settledWeight,
         bool prevSupportBan,
-        uint256 prevSettledWeight,
-        uint256 totalWeight
+        uint256 prevSettledWeight
     ) internal {
         TargetState storage target = _targetState(state, targetSenderId);
         uint256 supportWeight = target.supportWeight;
@@ -328,7 +324,6 @@ contract GovVotedBanSource is IGovVotedBanSource {
                 opposeWeight: opposeWeight
             });
         }
-        _syncBanList(state, groupId, targetSenderId, totalWeight, supportWeight, opposeWeight);
     }
 
     function _syncBanList(
