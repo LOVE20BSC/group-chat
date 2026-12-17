@@ -51,7 +51,7 @@ keystore 密码不继承调用方环境变量，非交互场景请写进 `.accou
 `DeployGroupChat.s.sol` 在 `startBroadcast()` 前校验代码与派生绑定，避免白广播本库合约；`11_deploy.sh`
 只做文件、链、账户与密码编排。
 
-MemberNFT 的 `MAX_NAME_LENGTH` 必须 ≥ 各 Manager 的 `bytes(TYPE_CODE()).length + 5`（1 字节分隔符 + 4 位 hex；当前四类均为 2 字节类型码即 7；默认 32 满足）。`TokenMainManager`、`TokenGovManager`、`GroupActionMainManager`、`GroupActionGovManager` 分别使用 `tm`、`tg`、`am`、`ag`。广播前 Manager 尚未部署，脚本按「当前最长类型码 2 字节」预检 `MAX_NAME_LENGTH ≥ 7`，该假设由 `testT181` 对四个已部署 Manager 的实际 `TYPE_CODE()` 反向锁定；部署后 `_validateDeployment` 与 `21_check.sh` 都按 Manager 逐一核对精确类型码及名称空间，合约运行期不再检查。`21_check.sh` 对 `cast` 返回的原始字符串要求恰好一对包围引号，不折叠空格、大小写或字符；缺引号、多余引号及内嵌引号都会失败。
+MemberNFT 的 `MAX_NAME_LENGTH` 必须 ≥ 各 Manager 的 `bytes(TYPE_CODE()).length + 5`（1 字节分隔符 + 至少 4 位 hex；当前四类均为 2 字节类型码即 7；默认 32 满足）。Manager 铸造的名称以 `类型码_` 开头，后缀由小写十六进制字符填满剩余名称长度（默认 32 字节名称对应 29 位后缀）。`TokenMainManager`、`TokenGovManager`、`GroupActionMainManager`、`GroupActionGovManager` 分别使用 `tm`、`tg`、`am`、`ag`。广播前 Manager 尚未部署，脚本按「当前最长类型码 2 字节」预检 `MAX_NAME_LENGTH ≥ 7`，该假设由 `testT181` 对四个已部署 Manager 的实际 `TYPE_CODE()` 反向锁定；部署后 `_validateDeployment` 与 `21_check.sh` 都按 Manager 逐一核对精确类型码及名称空间，合约运行期不再检查。`21_check.sh` 对 `cast` 返回的原始字符串要求恰好一对包围引号，不折叠空格、大小写或字符；缺引号、多余引号及内嵌引号都会失败。
 
 `GROUP_CHAT_ACTION_RECENT_ROUNDS` 必须 >0，由 `DeployGroupChat.s.sol` 的 `_validateConfig` 广播前校验；两个链群行动 Manager 都绑定同一值，`21_check.sh` 分别复核各自的 `RECENT_ROUNDS`。`GroupActionMainManager` 对该值内的投票和当前参与行动生效，`GroupActionGovManager` 只对该值内的投票生效。
 

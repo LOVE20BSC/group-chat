@@ -81,8 +81,9 @@ NC='\033[0m'
 
 failed_checks=0
 
-# Same convention as the deploy script: 1 separator byte + 4 hex chars.
-MANAGER_NAME_RESERVED_BYTES=5
+# Same convention as the deploy script: minimum name space is 1 separator byte + 4 hex chars.
+# Actual managed names use the full remaining MAX_NAME_LENGTH as the hex suffix.
+MANAGER_NAME_MIN_RESERVED_BYTES=5
 
 cast_call() {
     local address="$1" signature="$2"
@@ -526,9 +527,9 @@ for manager in TOKEN_MAIN_MANAGER TOKEN_GOV_MANAGER \
         echo -e "${RED}✗${NC} $manager_address_field: MemberNFT MAX_NAME_LENGTH unavailable, name space unchecked"
         ((failed_checks += 1))
     else
-        required_name_length=$((type_code_length + MANAGER_NAME_RESERVED_BYTES))
+        required_name_length=$((type_code_length + MANAGER_NAME_MIN_RESERVED_BYTES))
         if [ "$member_max_name_length" -lt "$required_name_length" ]; then
-            echo -e "${RED}✗${NC} $manager_address_field: MAX_NAME_LENGTH >= TYPE_CODE.length + $MANAGER_NAME_RESERVED_BYTES (required: $required_name_length, actual: $member_max_name_length)"
+            echo -e "${RED}✗${NC} $manager_address_field: MAX_NAME_LENGTH >= TYPE_CODE.length + $MANAGER_NAME_MIN_RESERVED_BYTES (required: $required_name_length, actual: $member_max_name_length)"
             ((failed_checks += 1))
         else
             echo -e "${GREEN}✓${NC} $manager_address_field: TYPE_CODE '$type_code' fits MAX_NAME_LENGTH ($member_max_name_length >= $required_name_length)"

@@ -17,10 +17,21 @@ interface Vm {
 
     function expectRevert(bytes4) external;
     function expectRevert(bytes calldata) external;
+    function expectCall(
+        address callee,
+        bytes calldata data,
+        uint64 count
+    ) external;
     function prank(address) external;
     function roll(uint256) external;
     function recordLogs() external;
     function getRecordedLogs() external returns (Log[] memory);
+    function mockCalls(
+        address callee,
+        bytes calldata data,
+        bytes[] calldata returnData
+    ) external;
+    function clearMockedCalls() external;
     function snapshotState() external returns (uint256);
     function revertToState(uint256) external returns (bool);
     function toString(uint256 value) external pure returns (string memory);

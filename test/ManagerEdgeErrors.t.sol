@@ -2,6 +2,7 @@
 pragma solidity =0.8.37;
 
 import {MemberNFT} from "@core/MemberNFT.sol";
+import {IMemberNFT} from "@core/interfaces/IMemberNFT.sol";
 
 import {IManagerBaseErrors} from "../src/interfaces/managers/IManagerBase.sol";
 import {MockERC20Payment} from "./mocks/MockLOVE20Group.sol";
@@ -88,8 +89,39 @@ contract ManagerEdgeErrorsTest is TestBase {
         MockManager manager =
             new MockManager(address(groupChat), address(0), address(0), address(0), address(protocol));
 
+        vm.expectCall(
+            address(memberNFT),
+            abi.encodeWithSelector(IMemberNFT.isNameUsed.selector),
+            8
+        );
         vm.expectRevert(abi.encodeWithSelector(IManagerBaseErrors.ManagerGroupNameUnavailable.selector));
         manager.activateMockManagedGroup();
+    }
+
+    function testT219_managerNameUsesAllEightAttemptsBeforeSuccess() public {
+        MockManagerMemberNFT memberNFT = new MockManagerMemberNFT(false, 0);
+        MockManagerGroupChat groupChat = new MockManagerGroupChat(address(memberNFT));
+        MockLOVE20Protocols protocol = new MockLOVE20Protocols();
+        MockManager manager =
+            new MockManager(address(groupChat), address(0), address(0), address(0), address(protocol));
+
+        bytes[] memory nameUsedResults = new bytes[](8);
+        for (uint256 i = 0; i < 7; i++) {
+            nameUsedResults[i] = abi.encode(true);
+        }
+        nameUsedResults[7] = abi.encode(false);
+
+        vm.mockCalls(address(memberNFT), abi.encodeWithSelector(IMemberNFT.isNameUsed.selector), nameUsedResults);
+        vm.expectCall(
+            address(memberNFT),
+            abi.encodeWithSelector(IMemberNFT.isNameUsed.selector),
+            8
+        );
+
+        uint256 groupId = manager.activateMockManagedGroup();
+
+        assertTrue(groupId != 0);
+        vm.clearMockedCalls();
     }
 
     function testT161_managerChargesQuotedMintCost() public {
@@ -101,7 +133,7 @@ contract ManagerEdgeErrorsTest is TestBase {
             new MockManager(address(groupChat), address(0), address(0), address(0), address(protocol));
 
         payment.mint(address(this), 100);
-        uint256 quotedMintCost = memberNFT.calculateMintCost("mk_mock_manager_0000");
+        uint256 quotedMintCost = memberNFT.calculateMintCost("mk_0123456789abcdef0123456789abc");
         payment.approve(address(manager), quotedMintCost);
 
         uint256 balanceBefore = payment.balanceOf(address(this));

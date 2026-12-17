@@ -6,7 +6,6 @@ import {IGroupActionChatManager} from "../interfaces/managers/IGroupActionChatMa
 import {ExecutorMode, ISubmit} from "@core/interfaces/ISubmit.sol";
 import {IVote} from "@core/interfaces/IVote.sol";
 import {Pagination} from "@libs/Pagination.sol";
-import {Strings} from "@openzeppelin/contracts/utils/Strings.sol";
 
 abstract contract GroupActionChatManagerBase is TokenManagerBase, IGroupActionChatManager {
     uint256 public immutable RECENT_ROUNDS;
@@ -164,10 +163,7 @@ abstract contract GroupActionChatManagerBase is TokenManagerBase, IGroupActionCh
         _checkNotManaged(_groupIdByActionId[tokenAddress][actionId]);
         address executorAddress = _checkExistingAction(tokenAddress, actionId);
 
-        string memory symbol = _tokenNamePayload(tokenAddress);
-        string memory action = Strings.toString(actionId);
-        string memory payload = bytes(symbol).length == 0 ? action : string(abi.encodePacked(symbol, "_", action));
-        groupId = _mintManagedGroupForPayload(payload);
+        groupId = _mintManagedGroup();
         // forge-lint: disable-next-item(missing-events-access-control)
         _managedActionByGroupId[groupId] = ManagedAction({
             tokenAddress: tokenAddress,

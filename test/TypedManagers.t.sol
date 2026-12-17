@@ -38,7 +38,7 @@ contract TypedManagersTest is GroupChatFixture {
         assertEq(tokens[0], token);
         assertEq(tokenGroupIds.length, 1);
         assertEq(tokenGroupIds[0], groupId);
-        _assertStartsWith(groupNft.groupNameOf(groupId), "tm_TestLOVE20_");
+        _assertManagedGroupName(groupNft.groupNameOf(groupId), "tm");
 
         assertTrue(!_canPostAllowed(groupId, senderId));
         protocol.setBalance(senderOwner, 1);
@@ -75,7 +75,7 @@ contract TypedManagersTest is GroupChatFixture {
         assertEq(tokens[0], token);
         assertEq(tokenGroupIds.length, 1);
         assertEq(tokenGroupIds[0], groupId);
-        _assertStartsWith(groupNft.groupNameOf(groupId), "tg_TestLOVE20_");
+        _assertManagedGroupName(groupNft.groupNameOf(groupId), "tg");
 
         assertTrue(!_canPostAllowed(groupId, senderId));
         protocol.setGovPower(token, senderId, 7);
@@ -123,7 +123,7 @@ contract TypedManagersTest is GroupChatFixture {
         assertEq(actionIds[0], 42);
         assertEq(actionGroupIds.length, 1);
         assertEq(actionGroupIds[0], groupId);
-        _assertStartsWith(groupNft.groupNameOf(groupId), "am_TestLOVE20_42_");
+        _assertManagedGroupName(groupNft.groupNameOf(groupId), "am");
 
         assertTrue(!_canPostAllowed(groupId, senderId));
         core.setActionVotes(token, 7, senderId, 42, 5);
@@ -200,7 +200,7 @@ contract TypedManagersTest is GroupChatFixture {
         assertEq(actionIds[0], 88);
         assertEq(actionGroupIds.length, 1);
         assertEq(actionGroupIds[0], groupId);
-        _assertStartsWith(groupNft.groupNameOf(groupId), "am_TestLOVE20_88_");
+        _assertManagedGroupName(groupNft.groupNameOf(groupId), "am");
 
         assertTrue(!_canPostAllowed(groupId, senderId));
         groupActionExecutor.setParticipation(token, 9, 88, senderId, groupId, 0, 10);
@@ -284,8 +284,8 @@ contract TypedManagersTest is GroupChatFixture {
         assertTrue(mainGroupId != govGroupId);
         _assertManagedActionDuplicate(mainManager, token, 42, mainGroupId);
         _assertManagedActionDuplicate(govManager, token, 42, govGroupId);
-        _assertStartsWith(groupNft.groupNameOf(mainGroupId), "am_TestLOVE20_42_");
-        _assertStartsWith(groupNft.groupNameOf(govGroupId), "ag_TestLOVE20_42_");
+        _assertManagedGroupName(groupNft.groupNameOf(mainGroupId), "am");
+        _assertManagedGroupName(groupNft.groupNameOf(govGroupId), "ag");
         _assertActionLookup(mainManager, token, mainGroupId, govGroupId);
         _assertActionLookup(govManager, token, govGroupId, mainGroupId);
 
@@ -549,7 +549,7 @@ contract TypedManagersTest is GroupChatFixture {
         manager.activate(token);
     }
 
-    function testT115_tokenMainManagerIgnoresFirstTokenSymbol() public {
+    function testT115_tokenMainManagerMintsNameByTypeCode() public {
         MockLOVE20Protocols protocol = new MockLOVE20Protocols();
         MockERC20Payment payment = new MockERC20Payment();
         payment.setSymbol("TestLOVE20");
@@ -562,91 +562,37 @@ contract TypedManagersTest is GroupChatFixture {
         groupId = manager.activate(address(protocol));
 
         assertEq(chat.chatInfo(groupId).owner, address(manager));
-        _assertStartsWith(groupNft.groupNameOf(groupId), "tm_TestLOVE20_");
+        _assertManagedGroupName(groupNft.groupNameOf(groupId), "tm");
     }
 
-    function testT117_tokenMainManagerKeepsChineseSymbol() public {
+    // T117-T128 were retired when managed names dropped the symbol and action payload.
+    // Test IDs are stable labels, never reused or renumbered.
+    function testT213_managerNameIgnoresTokenSymbol() public {
         MockLOVE20Protocols protocol = new MockLOVE20Protocols();
-        MockERC20Payment token = new MockERC20Payment();
-        token.setSymbol(unicode"测试");
-
         TokenMainManager manager = _newTokenMainManager(address(protocol));
-        groupId = _activateToken(manager, address(token));
 
-        string memory name = groupNft.groupNameOf(groupId);
-        _assertStartsWith(name, unicode"tm_测试_");
-        assertEq(bytes(name).length, 14);
-    }
+        MockERC20Payment chinese = new MockERC20Payment();
+        chinese.setSymbol(unicode"测试");
+        uint256 chineseGroupId = manager.activate(address(chinese));
+        _assertManagedGroupName(groupNft.groupNameOf(chineseGroupId), "tm");
 
-    function testT118_tokenMainManagerDropsPayloadWhenSymbolTooLong() public {
-        MockLOVE20Protocols protocol = new MockLOVE20Protocols();
-        MockERC20Payment token = new MockERC20Payment();
-        token.setSymbol(_repeatAscii("A", 30));
+        MockERC20Payment longSymbol = new MockERC20Payment();
+        longSymbol.setSymbol(_repeatAscii("A", 30));
+        uint256 longSymbolGroupId = manager.activate(address(longSymbol));
+        _assertManagedGroupName(groupNft.groupNameOf(longSymbolGroupId), "tm");
 
-        TokenMainManager manager = _newTokenMainManager(address(protocol));
-        groupId = manager.activate(address(token));
+        MockERC20Payment punctuation = new MockERC20Payment();
+        punctuation.setSymbol("!!!");
+        uint256 punctuationGroupId = manager.activate(address(punctuation));
+        _assertManagedGroupName(groupNft.groupNameOf(punctuationGroupId), "tm");
 
-        string memory name = groupNft.groupNameOf(groupId);
-        assertEq(bytes(name).length, 32);
-        _assertStartsWith(name, "tm_");
-        _assertHexFrom(name, 3);
-    }
-
-    function testT119_actionManagerDropsPayloadWhenSymbolTooLong() public {
-        MockLOVE20Protocols protocol = new MockLOVE20Protocols();
-        _setRootMinter(address(protocol));
-        MockERC20Payment token = new MockERC20Payment();
-        token.setSymbol(_repeatAscii("A", 30));
-        protocol.setActionsCount(address(token), 42);
-        _configureAction(protocol, address(token), 42);
-
-        GroupActionMainManager manager = new GroupActionMainManager(
-            address(chat), address(0), address(0), address(0), 3
+        assertTrue(
+            keccak256(bytes(groupNft.groupNameOf(chineseGroupId)))
+                != keccak256(bytes(groupNft.groupNameOf(longSymbolGroupId)))
         );
-        groupId = manager.activate(address(token), 42);
-
-        string memory name = groupNft.groupNameOf(groupId);
-        assertEq(bytes(name).length, 32);
-        _assertStartsWith(name, "am_");
-        _assertHexFrom(name, 3);
     }
 
-    function testT120_firstTokenSymbolDoesNotChangeNameBudget() public {
-        MockLOVE20Protocols protocol = new MockLOVE20Protocols();
-        MockERC20Payment love20Payment = MockERC20Payment(groupNft.LOVE20_TOKEN_ADDRESS());
-        love20Payment.setSymbol("TestLOVE20");
-
-        TokenMainManager manager = _newTokenMainManager(address(protocol));
-
-        MockERC20Payment fits = new MockERC20Payment();
-        fits.setSymbol(_repeatAscii("A", 24));
-        string memory fitsName = groupNft.groupNameOf(manager.activate(address(fits)));
-        _assertStartsWith(fitsName, string(abi.encodePacked("tm_", _repeatAscii("A", 24), "_")));
-        assertEq(bytes(fitsName).length, 32);
-
-        MockERC20Payment overflow = new MockERC20Payment();
-        overflow.setSymbol(_repeatAscii("A", 25));
-        string memory overflowName = groupNft.groupNameOf(manager.activate(address(overflow)));
-        _assertStartsWith(overflowName, "tm_");
-        assertEq(bytes(overflowName).length, 32);
-        _assertHexFrom(overflowName, 3);
-    }
-
-    function testT121_tokenMainManagerDropsSymbolWhenNoNameSafeChars() public {
-        MockLOVE20Protocols protocol = new MockLOVE20Protocols();
-        MockERC20Payment token = new MockERC20Payment();
-        token.setSymbol("!!!");
-
-        TokenMainManager manager = _newTokenMainManager(address(protocol));
-        groupId = manager.activate(address(token));
-
-        string memory name = groupNft.groupNameOf(groupId);
-        assertEq(bytes(name).length, 32);
-        _assertStartsWith(name, "tm_");
-        _assertHexFrom(name, 3);
-    }
-
-    function testT122_actionManagerKeepsSixDigitAction() public {
+    function testT214_actionManagerNameIgnoresTokenAndAction() public {
         MockLOVE20Protocols protocol = new MockLOVE20Protocols();
         _setRootMinter(address(protocol));
         MockERC20Payment token = new MockERC20Payment();
@@ -659,148 +605,63 @@ contract TypedManagersTest is GroupChatFixture {
         );
         groupId = manager.activate(address(token), 123456);
 
-        string memory name = groupNft.groupNameOf(groupId);
-        _assertStartsWith(name, "am_ABCD_123456_");
-        assertEq(bytes(name).length, 19);
+        _assertManagedGroupName(groupNft.groupNameOf(groupId), "am");
+        (address storedToken, uint256 actionId) = manager.actionByGroupId(groupId);
+        assertEq(storedToken, address(token));
+        assertEq(actionId, 123456);
     }
 
-    function testT123_actionManagerDropsPayloadWhenSymbolPlusActionTooLong() public {
+    function testT215_managerNameAdaptsToMinimumNameLength() public {
+        groupNft.setMaxGroupNameLength(7);
         MockLOVE20Protocols protocol = new MockLOVE20Protocols();
-        _setRootMinter(address(protocol));
-        MockERC20Payment token = new MockERC20Payment();
-        token.setSymbol(_repeatAscii("A", 20));
-        protocol.setActionsCount(address(token), 123456);
-        _configureAction(protocol, address(token), 123456);
-
-        GroupActionMainManager manager = new GroupActionMainManager(
-            address(chat), address(0), address(0), address(0), 3
-        );
-        groupId = manager.activate(address(token), 123456);
-
-        string memory name = groupNft.groupNameOf(groupId);
-        assertEq(bytes(name).length, 32);
-        _assertStartsWith(name, "am_");
-        _assertHexFrom(name, 3);
-    }
-
-    function testFuzz_T124_tokenMainManagerNameAlwaysFits(uint256 symbolLengthSeed) public {
-        uint256 symbolLength = symbolLengthSeed % 80 + 1;
-        MockLOVE20Protocols protocol = new MockLOVE20Protocols();
-        MockERC20Payment token = new MockERC20Payment();
-        token.setSymbol(_repeatAscii("A", symbolLength));
-
         TokenMainManager manager = _newTokenMainManager(address(protocol));
+        MockERC20Payment token = new MockERC20Payment();
+        token.setSymbol("AAA");
+
         groupId = manager.activate(address(token));
 
         string memory name = groupNft.groupNameOf(groupId);
-        bytes memory nameBytes = bytes(name);
-        _assertStartsWith(name, "tm_");
-
-        if (symbolLength <= 24) {
-            assertEq(nameBytes.length, symbolLength + 8);
-            assertTrue(nameBytes[3] == "A");
-        } else {
-            assertEq(nameBytes.length, 32);
-            _assertHexFrom(name, 3);
-        }
-    }
-
-    function testT125_actionPayloadBoundary() public {
-        MockLOVE20Protocols protocol = new MockLOVE20Protocols();
-        _setRootMinter(address(protocol));
-        GroupActionMainManager manager = new GroupActionMainManager(
-            address(chat), address(0), address(0), address(0), 3
-        );
-
-        MockERC20Payment normalFits = new MockERC20Payment();
-        normalFits.setSymbol(_repeatAscii("A", 17));
-        protocol.setActionsCount(address(normalFits), 123456);
-        _configureAction(protocol, address(normalFits), 123456);
-        string memory normalFitsName = groupNft.groupNameOf(manager.activate(address(normalFits), 123456));
-        _assertStartsWith(normalFitsName, string(abi.encodePacked("am_", _repeatAscii("A", 17), "_123456_")));
-        assertEq(bytes(normalFitsName).length, 32);
-
-        MockERC20Payment normalOverflow = new MockERC20Payment();
-        normalOverflow.setSymbol(_repeatAscii("A", 18));
-        protocol.setActionsCount(address(normalOverflow), 123456);
-        _configureAction(protocol, address(normalOverflow), 123456);
-        string memory normalOverflowName = groupNft.groupNameOf(manager.activate(address(normalOverflow), 123456));
-        assertEq(bytes(normalOverflowName).length, 32);
-        _assertStartsWith(normalOverflowName, "am_");
-        _assertHexFrom(normalOverflowName, 3);
-
-        MockERC20Payment love20Payment = MockERC20Payment(groupNft.LOVE20_TOKEN_ADDRESS());
-        love20Payment.setSymbol("TestLOVE20");
-
-        MockERC20Payment testFits = new MockERC20Payment();
-        testFits.setSymbol(_repeatAscii("A", 17));
-        protocol.setActionsCount(address(testFits), 123456);
-        _configureAction(protocol, address(testFits), 123456);
-        string memory testFitsName = groupNft.groupNameOf(manager.activate(address(testFits), 123456));
-        _assertStartsWith(testFitsName, string(abi.encodePacked("am_", _repeatAscii("A", 17), "_123456_")));
-        assertEq(bytes(testFitsName).length, 32);
-
-        MockERC20Payment testOverflow = new MockERC20Payment();
-        testOverflow.setSymbol(_repeatAscii("A", 18));
-        protocol.setActionsCount(address(testOverflow), 123456);
-        _configureAction(protocol, address(testOverflow), 123456);
-        string memory testOverflowName = groupNft.groupNameOf(manager.activate(address(testOverflow), 123456));
-        assertEq(bytes(testOverflowName).length, 32);
-        _assertStartsWith(testOverflowName, "am_");
-        _assertHexFrom(testOverflowName, 3);
-    }
-
-    function testT126_actionManagerUsesActionOnlyWhenSymbolIsEmpty() public {
-        MockLOVE20Protocols protocol = new MockLOVE20Protocols();
-        _setRootMinter(address(protocol));
-        MockERC20Payment token = new MockERC20Payment();
-        token.setSymbol("!!!");
-        protocol.setActionsCount(address(token), 42);
-        _configureAction(protocol, address(token), 42);
-
-        GroupActionMainManager manager = new GroupActionMainManager(
-            address(chat), address(0), address(0), address(0), 3
-        );
-        groupId = manager.activate(address(token), 42);
-
-        string memory name = groupNft.groupNameOf(groupId);
-        _assertStartsWith(name, "am_42_");
-        assertEq(bytes(name).length, 10);
-    }
-
-    function testT127_tokenManagerFitsAtMinimumNameLength() public {
-        groupNft.setMaxGroupNameLength(11);
-        MockLOVE20Protocols protocol = new MockLOVE20Protocols();
-        TokenMainManager manager = _newTokenMainManager(address(protocol));
-
-        MockERC20Payment fits = new MockERC20Payment();
-        fits.setSymbol("AAA");
-        string memory fitsName = groupNft.groupNameOf(manager.activate(address(fits)));
-        _assertStartsWith(fitsName, "tm_AAA_");
-        assertEq(bytes(fitsName).length, 11);
-
-        MockERC20Payment overflow = new MockERC20Payment();
-        overflow.setSymbol("AAAA");
-        string memory overflowName = groupNft.groupNameOf(manager.activate(address(overflow)));
-        assertEq(bytes(overflowName).length, 11);
-        _assertStartsWith(overflowName, "tm_");
-        _assertHexFrom(overflowName, 3);
-    }
-
-    function testT128_tokenManagerIgnoresFirstTokenSymbolAtMinimumNameLength() public {
-        groupNft.setMaxGroupNameLength(7);
-        MockERC20Payment love20Payment = MockERC20Payment(groupNft.LOVE20_TOKEN_ADDRESS());
-        love20Payment.setSymbol("TestLOVE20");
-
-        MockLOVE20Protocols protocol = new MockLOVE20Protocols();
-        TokenMainManager manager = _newTokenMainManager(address(protocol));
-        MockERC20Payment token = new MockERC20Payment();
-        token.setSymbol("A");
-
-        string memory name = groupNft.groupNameOf(manager.activate(address(token)));
-        _assertStartsWith(name, "tm_");
+        _assertManagedGroupName(name, "tm");
         assertEq(bytes(name).length, 7);
-        _assertHexFrom(name, 3);
+    }
+
+    function testFuzz_T216_managerNameFillsRemainingNameLength(uint256 nameLengthSeed) public {
+        uint256 nameLength = nameLengthSeed % 58 + 7;
+        groupNft.setMaxGroupNameLength(nameLength);
+        MockLOVE20Protocols protocol = new MockLOVE20Protocols();
+        TokenMainManager manager = _newTokenMainManager(address(protocol));
+        MockERC20Payment token = new MockERC20Payment();
+        token.setSymbol("SYMBOL");
+
+        groupId = manager.activate(address(token));
+
+        _assertManagedGroupName(groupNft.groupNameOf(groupId), "tm");
+    }
+
+    function testT217_managerNamesStayUniqueForSameSymbol() public {
+        MockLOVE20Protocols protocol = new MockLOVE20Protocols();
+        TokenMainManager manager = _newTokenMainManager(address(protocol));
+        MockERC20Payment first = new MockERC20Payment();
+        first.setSymbol("SAME");
+        MockERC20Payment second = new MockERC20Payment();
+        second.setSymbol("SAME");
+
+        uint256 firstGroupId = manager.activate(address(first));
+        uint256 secondGroupId = manager.activate(address(second));
+        string memory firstName = groupNft.groupNameOf(firstGroupId);
+        string memory secondName = groupNft.groupNameOf(secondGroupId);
+        _assertManagedGroupName(firstName, "tm");
+        _assertManagedGroupName(secondName, "tm");
+        assertTrue(keccak256(bytes(firstName)) != keccak256(bytes(secondName)));
+    }
+
+    function testT218_manualMintCannotResolveThroughManager() public {
+        MockLOVE20Protocols protocol = new MockLOVE20Protocols();
+        TokenMainManager manager = _newTokenMainManager(address(protocol));
+        (uint256 manualGroupId,) = groupNft.mint("tm_0123456789abcdef0123456789abc");
+
+        assertEq(manager.tokenAddressByGroupId(manualGroupId), address(0));
+        assertTrue(!manager.isSenderAllowed(manualGroupId, senderId));
     }
 
     function testT129_managerVotesDeriveFromRootToken() public {
@@ -990,6 +851,15 @@ contract TypedManagersTest is GroupChatFixture {
             bytes1 char = valueBytes[i];
             assertTrue((char >= "0" && char <= "9") || (char >= "a" && char <= "f"));
         }
+    }
+
+    function _assertManagedGroupName(
+        string memory name,
+        string memory typeCode
+    ) internal view {
+        assertEq(bytes(name).length, groupNft.MAX_NAME_LENGTH());
+        _assertStartsWith(name, string(abi.encodePacked(typeCode, "_")));
+        _assertHexFrom(name, bytes(typeCode).length + 1);
     }
 
     function _assertTokenGroupActivated(

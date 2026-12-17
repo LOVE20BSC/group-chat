@@ -71,7 +71,7 @@ abstract contract TokenScopeManagerBase is TokenManagerBase, ITokenScopeManagerB
         _checkLOVE20Token(tokenAddress);
         _checkNotManaged(_groupIdByTokenAddress[tokenAddress]);
 
-        groupId = _mintManagedGroupForPayload(_tokenNamePayload(tokenAddress));
+        groupId = _mintManagedGroup();
         // forge-lint: disable-next-item(missing-events-access-control)
         _tokenAddressByGroupId[groupId] = tokenAddress;
         // forge-lint: disable-next-item(missing-events-access-control)

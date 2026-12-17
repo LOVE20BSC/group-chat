@@ -59,10 +59,10 @@ Manager 生成未被占用的身份名称，按 MemberNFT 报价从发起者收�
 
 标准部署须确认各路径指向同一套 Core，依赖及规则合约接口兼容，`RECENT_ROUNDS > 0`，MemberNFT 名称上限能容纳类型码、分隔符及至少四位后缀。这些属于[部署脚本](../../script/deploy/README.md)的校验条件，合约构造函数未统一检查全部条件。
 
-## 身份名称与发现
+## 名称与反查
 
-名称使用 `类型码_内容_后缀` 格式，无内容时为 `类型码_后缀`。社区内容来自清理后的代币符号，行动内容为清理后的符号与十进制行动编号，用下划线连接，符号为空时仅使用行动编号。符号清理规则见 [`TokenManagerBase`](../../src/managers/TokenManagerBase.sol) 的 `_sanitizeNameSymbol`。
+Manager 铸造的名称统一为 `类型码_后缀`：`TYPE_CODE()`、一个下划线和填满 MemberNFT 剩余名称长度的小写十六进制后缀。名称长度等于 `MAX_NAME_LENGTH`。后缀只用于名称去重，不编码代币符号、代币地址或行动编号；最多尝试 8 个候选，全部占用时创建失败。
 
-后缀由小写十六进制字符组成，用于名称去重。完整名称可容纳时后缀为四位。内容为空或超出 MemberNFT 名称长度时，仅保留类型码和分隔符，后缀填满剩余长度。最多尝试 8 个候选，全部占用时创建失败。
+名称只是展示文本，不承载身份信息。群聊对应的对象只由 Manager 的状态映射给出：社区 Manager 使用 `tokenAddressByGroupId` 与 `groupIdByTokenAddress`，行动 Manager 使用 `actionByGroupId` 与 `groupIdByActionId`。手工铸造的 MemberNFT 即使带有相同类型码前缀，也不会出现在这些映射中。
 
 社区及行动列表按创建顺序分页。映射查询中，未创建对象返回零值，按指定编号批量查询与输入逐项对齐。分页边界遵循 [GroupChat 的查询约定](01-group-chat.md)。创建成功后，Manager 发出对应的创建事件，同类事件按发出事件的 Manager 地址及类型码区分。精确接口见 [`IManagerBase`](../../src/interfaces/managers/IManagerBase.sol)、[`ITokenScopeManagerBase`](../../src/interfaces/managers/ITokenScopeManagerBase.sol) 和 [`IGroupActionChatManager`](../../src/interfaces/managers/IGroupActionChatManager.sol)。

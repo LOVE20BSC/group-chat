@@ -110,8 +110,8 @@ contract DeployGroupChatHarness is DeployGroupChat {
         return LONGEST_MANAGER_TYPE_CODE_BYTES;
     }
 
-    function nameReservedBytesForTest() external pure returns (uint256) {
-        return GROUP_NAME_SEPARATOR_BYTES + GROUP_NAME_RANDOM_HEX_LENGTH;
+    function nameMinReservedBytesForTest() external pure returns (uint256) {
+        return GROUP_NAME_SEPARATOR_BYTES + GROUP_NAME_MIN_RANDOM_HEX_LENGTH;
     }
 }
 
@@ -200,7 +200,7 @@ contract DeployGroupChatTest is TestBase {
             MockLOVE20Protocols groupActionExecutor
         ) = _dependencies();
         DeployGroupChatHarness harness = new DeployGroupChatHarness();
-        uint256 minNameLength = harness.longestTypeCodeBytesForTest() + harness.nameReservedBytesForTest();
+        uint256 minNameLength = harness.longestTypeCodeBytesForTest() + harness.nameMinReservedBytesForTest();
         memberNFT.setMaxGroupNameLength(minNameLength - 1);
         DeployGroupChat.Dependencies memory deps = _deps(memberNFT, phase, groupActionExecutor);
         DeployGroupChat.CoreAddresses memory coreAddresses = _core(memberNFT, core);
@@ -331,7 +331,9 @@ contract DeployGroupChatTest is TestBase {
         }
         assertEq(harness.longestTypeCodeBytesForTest(), longestTypeCode);
 
-        memberNFT.setMaxGroupNameLength(harness.longestTypeCodeBytesForTest() + harness.nameReservedBytesForTest());
+        memberNFT.setMaxGroupNameLength(
+            harness.longestTypeCodeBytesForTest() + harness.nameMinReservedBytesForTest()
+        );
         DeployGroupChat.DeployedAddresses memory redeployed =
             harness.deployForTest(
                 _deps(memberNFT, phase, groupActionExecutor), _core(memberNFT, core), _config()
@@ -639,7 +641,7 @@ contract DeployGroupChatTest is TestBase {
             MockLOVE20Protocols groupActionExecutor
         ) = _dependencies();
         DeployGroupChatHarness harness = new DeployGroupChatHarness();
-        uint256 scriptFloor = harness.longestTypeCodeBytesForTest() + harness.nameReservedBytesForTest();
+        uint256 scriptFloor = harness.longestTypeCodeBytesForTest() + harness.nameMinReservedBytesForTest();
         memberNFT.setMaxGroupNameLength(scriptFloor);
 
         DeployGroupChat.DeployedAddresses memory deployed =

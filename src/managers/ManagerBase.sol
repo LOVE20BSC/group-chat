@@ -28,8 +28,8 @@ abstract contract ManagerBase is IManagerBase {
     address public immutable VOTE_ADDRESS;
 
     bytes16 internal constant HEX_SYMBOLS = "0123456789abcdef";
-    uint256 internal constant GROUP_NAME_RANDOM_HEX_LENGTH = 4;
     uint256 internal constant GROUP_NAME_SEPARATOR_BYTES = 1;
+    uint256 internal constant GROUP_NAME_MAX_ATTEMPTS = 8;
 
     uint256 internal _mintNonce;
 
@@ -73,11 +73,8 @@ abstract contract ManagerBase is IManagerBase {
         return IERC721Receiver.onERC721Received.selector;
     }
 
-    function _mintManagedGroup(
-        string memory groupNameStem,
-        uint256 randomHexLength
-    ) internal returns (uint256 groupId) {
-        string memory groupName = _nextGroupName(groupNameStem, randomHexLength);
+    function _mintManagedGroup() internal returns (uint256 groupId) {
+        string memory groupName = _nextGroupName();
         IMemberNFT memberNFT = IMemberNFT(GROUP_ADDRESS);
 
         uint256 expectedMintCost = memberNFT.calculateMintCost(groupName);
@@ -111,30 +108,12 @@ abstract contract ManagerBase is IManagerBase {
 
     function _typeCode() internal view virtual returns (string memory);
 
-    function _managedGroupNameStem(string memory payload)
-        internal
-        view
-        returns (string memory stem, uint256 randomHexLength)
-    {
+    function _nextGroupName() internal returns (string memory) {
         string memory typeCode = _typeCode();
-        uint256 fixedBytes = bytes(typeCode).length + GROUP_NAME_SEPARATOR_BYTES * 2
-            + GROUP_NAME_RANDOM_HEX_LENGTH;
-
-        if (bytes(payload).length != 0 && fixedBytes + bytes(payload).length <= MAX_NAME_LENGTH) {
-            return (string(abi.encodePacked(typeCode, "_", payload)), GROUP_NAME_RANDOM_HEX_LENGTH);
-        }
-
-        randomHexLength = MAX_NAME_LENGTH - bytes(typeCode).length - GROUP_NAME_SEPARATOR_BYTES;
-        return (typeCode, randomHexLength);
-    }
-
-    function _nextGroupName(
-        string memory groupNameStem,
-        uint256 randomHexLength
-    ) internal returns (string memory) {
-        for (uint256 i = 0; i < 8; i++) {
+        uint256 randomHexLength = MAX_NAME_LENGTH - bytes(typeCode).length - GROUP_NAME_SEPARATOR_BYTES;
+        for (uint256 i = 0; i < GROUP_NAME_MAX_ATTEMPTS; i++) {
             string memory randomHex = _randomHex(randomHexLength, _mintNonce);
-            string memory groupName = string(abi.encodePacked(groupNameStem, "_", randomHex));
+            string memory groupName = string(abi.encodePacked(typeCode, "_", randomHex));
             unchecked {
                 _mintNonce++;
             }
