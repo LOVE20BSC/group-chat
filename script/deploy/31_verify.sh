@@ -123,7 +123,7 @@ encode_args "GovVotedBanSource" "constructor(address,uint256,uint256)" \
 GOVVOTEDBANSOURCE_ARGS="$ENCODED"
 encode_args "GroupMember" "constructor(address)" "$GROUP_ADMIN_ADDRESS"
 MEMBER_ARGS="$ENCODED"
-encode_args "GroupMemberScope" "constructor(address)" "$GROUP_MEMBER_ADDRESS"
+encode_args "GroupMemberScopeSource" "constructor(address)" "$GROUP_MEMBER_ADDRESS"
 MEMBERSCOPE_ARGS="$ENCODED"
 encode_args "GroupJoinScopeSource" "constructor(address,address)" \
     "$GROUP_MEMBER_ADDRESS" "$GROUP_ACTION_EXECUTOR_ADDRESS"
@@ -159,7 +159,7 @@ verify_contract "$GROUP_CHAT_BAN_LIST_ADDRESS" GroupChatBanList "src/GroupChatBa
 verify_contract "$ADMIN_BAN_SOURCE_ADDRESS" AdminBanSource "src/sources/ban/AdminBanSource.sol" "$ADMINBANSOURCE_ARGS"
 verify_contract "$GOV_VOTED_BAN_SOURCE_ADDRESS" GovVotedBanSource "src/sources/ban/GovVotedBanSource.sol" "$GOVVOTEDBANSOURCE_ARGS"
 verify_contract "$GROUP_MEMBER_ADDRESS" GroupMember "src/GroupMember.sol" "$MEMBER_ARGS"
-verify_contract "$GROUP_MEMBER_SCOPE_ADDRESS" GroupMemberScope "src/sources/scope/GroupMemberScope.sol" "$MEMBERSCOPE_ARGS"
+verify_contract "$GROUP_MEMBER_SCOPE_ADDRESS" GroupMemberScopeSource "src/sources/scope/GroupMemberScopeSource.sol" "$MEMBERSCOPE_ARGS"
 verify_contract "$GROUP_JOIN_SCOPE_SOURCE_ADDRESS" GroupJoinScopeSource "src/sources/scope/GroupJoinScopeSource.sol" "$JOINSCOPESOURCE_ARGS"
 verify_contract "$TOKEN_MAIN_MANAGER_ADDRESS" TokenMainManager "src/managers/TokenMainManager.sol" "$MAINMANAGER_ARGS"
 verify_contract "$TOKEN_GOV_MANAGER_ADDRESS" TokenGovManager "src/managers/TokenGovManager.sol" "$GOVMANAGER_ARGS"

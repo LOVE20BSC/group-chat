@@ -43,7 +43,7 @@ keystore 密码不继承调用方环境变量，非交互场景请写进 `.accou
 ## 部署内容
 
 `DeployGroupChat.s.sol` 依次部署本库全部 12 个合约：`GroupAdmin` → `GroupChat` →
-`GroupChatBanList` / `AdminBanSource` / `GovVotedBanSource` / `GroupMember` / `GroupMemberScope` /
+`GroupChatBanList` / `AdminBanSource` / `GovVotedBanSource` / `GroupMember` / `GroupMemberScopeSource` /
 `GroupJoinScopeSource` → 四个 Manager（`TokenMainManager`、`TokenGovManager`、
 `GroupActionMainManager`、`GroupActionGovManager`）。
 

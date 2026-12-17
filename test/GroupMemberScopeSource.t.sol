@@ -6,15 +6,15 @@ import {GroupMember} from "../src/GroupMember.sol";
 import {IGroupAdminErrors} from "../src/interfaces/IGroupAdmin.sol";
 import {IGroupChat, IGroupChatErrors} from "../src/interfaces/IGroupChat.sol";
 import {IGroupMemberErrors} from "../src/interfaces/IGroupMember.sol";
-import {GroupMemberScope} from "../src/sources/scope/GroupMemberScope.sol";
+import {GroupMemberScopeSource} from "../src/sources/scope/GroupMemberScopeSource.sol";
 import {IERC721Errors} from "@openzeppelin/contracts/interfaces/draft-IERC6093.sol";
 import {GroupChatFixture} from "./utils/GroupChatFixture.sol";
 import {Vm} from "./utils/TestBase.sol";
 
-contract GroupMemberScopeTest is GroupChatFixture {
+contract GroupMemberScopeSourceTest is GroupChatFixture {
     GroupAdmin internal groupAdmin;
     GroupMember internal member;
-    GroupMemberScope internal scope;
+    GroupMemberScopeSource internal scope;
     address internal adminOwner = address(0xAD11);
     uint256 internal adminId;
 
@@ -23,7 +23,7 @@ contract GroupMemberScopeTest is GroupChatFixture {
         adminId = groupNft.mint(adminOwner);
         groupAdmin = new GroupAdmin(address(groupNft), 20);
         member = new GroupMember(address(groupAdmin));
-        scope = new GroupMemberScope(address(member));
+        scope = new GroupMemberScopeSource(address(member));
     }
 
     function testT133A_constructorsStoreDependencies() public view {

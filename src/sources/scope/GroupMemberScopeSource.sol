@@ -2,9 +2,9 @@
 pragma solidity =0.8.37;
 
 import {IGroupMember} from "../../interfaces/IGroupMember.sol";
-import {IGroupMemberScope} from "../../interfaces/sources/scope/IGroupMemberScope.sol";
+import {IGroupMemberScopeSource} from "../../interfaces/sources/scope/IGroupMemberScopeSource.sol";
 
-contract GroupMemberScope is IGroupMemberScope {
+contract GroupMemberScopeSource is IGroupMemberScopeSource {
     address public immutable GROUP_MEMBER_ADDRESS;
 
     // forge-lint: disable-next-item(missing-zero-check)

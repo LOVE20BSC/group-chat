@@ -26,7 +26,7 @@ import {IGroupMember} from "../../src/interfaces/IGroupMember.sol";
 import {IAdminBanSource} from "../../src/interfaces/sources/ban/IAdminBanSource.sol";
 import {IGovVotedBanSource} from "../../src/interfaces/sources/ban/IGovVotedBanSource.sol";
 import {IGroupJoinScopeSource} from "../../src/interfaces/sources/scope/IGroupJoinScopeSource.sol";
-import {IGroupMemberScope} from "../../src/interfaces/sources/scope/IGroupMemberScope.sol";
+import {IGroupMemberScopeSource} from "../../src/interfaces/sources/scope/IGroupMemberScopeSource.sol";
 import {IManagerBase} from "../../src/interfaces/managers/IManagerBase.sol";
 import {GroupActionGovManager} from "../../src/managers/GroupActionGovManager.sol";
 import {GroupActionMainManager} from "../../src/managers/GroupActionMainManager.sol";
@@ -35,7 +35,7 @@ import {TokenMainManager} from "../../src/managers/TokenMainManager.sol";
 import {AdminBanSource} from "../../src/sources/ban/AdminBanSource.sol";
 import {GovVotedBanSource} from "../../src/sources/ban/GovVotedBanSource.sol";
 import {GroupJoinScopeSource} from "../../src/sources/scope/GroupJoinScopeSource.sol";
-import {GroupMemberScope} from "../../src/sources/scope/GroupMemberScope.sol";
+import {GroupMemberScopeSource} from "../../src/sources/scope/GroupMemberScopeSource.sol";
 
 contract DeployGroupChat is Script {
     uint256 internal constant PRECISION = 1e18;
@@ -229,7 +229,7 @@ contract DeployGroupChat is Script {
             new GovVotedBanSource(deps.groupNft, config.minSupportToOpposeMultiplier, config.banThresholdRatio)
         );
         deployed.groupMember = address(new GroupMember(deployed.groupAdmin));
-        deployed.groupMemberScope = address(new GroupMemberScope(deployed.groupMember));
+        deployed.groupMemberScope = address(new GroupMemberScopeSource(deployed.groupMember));
         deployed.groupJoinScopeSource =
             address(new GroupJoinScopeSource(deployed.groupMember, deps.groupActionExecutor));
     }
@@ -315,7 +315,7 @@ contract DeployGroupChat is Script {
         );
         require(IGroupMember(deployed.groupMember).GROUP_ADDRESS() == deps.groupNft, "member group mismatch");
         require(
-            IGroupMemberScope(deployed.groupMemberScope).GROUP_MEMBER_ADDRESS() == deployed.groupMember,
+            IGroupMemberScopeSource(deployed.groupMemberScope).GROUP_MEMBER_ADDRESS() == deployed.groupMember,
             "member scope mismatch"
         );
         require(
