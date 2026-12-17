@@ -1,6 +1,6 @@
 # 发言来源与插件
 
-来源合约（Source）分别判断成员是否具备发言资格、是否已被禁言。插件（Plugin）在消息写入前后执行扩展操作。四项地址可以独立设置。自管群聊的所有者可在激活后替换这些地址，自治群聊使用 Manager 的固定配置。
+发言资格来源、禁言来源、发言前插件和发言后插件可独立配置。自管群聊的所有者可在激活后更换配置，自治群聊使用 Manager 的固定配置。
 
 ## 一次发言会调用哪些接口
 
@@ -32,7 +32,7 @@ sequenceDiagram
 | `beforePostPlugin` | [`IBeforePostPlugin`](../../src/interfaces/plugins/IBeforePostPlugin.sol) | `beforePost` 执行失败，整次发言回滚 | 跳过 |
 | `afterPostPlugin` | [`IAfterPostPlugin`](../../src/interfaces/plugins/IAfterPostPlugin.sol) | `afterPost` 执行失败，`GroupChat` 捕获错误后保留消息并发出 `AfterPostPluginFailed` 事件 | 跳过 |
 
-普通发言先检查资格，再检查禁言。来源拒绝、调用失败或返回值无法解码均不能使发言通过。群聊自身身份豁免这两项来源检查，插件仍执行。
+任一来源调用失败或返回值无法解码时，发言失败。群聊自身身份免于两项来源检查，插件仍执行。
 
 两种插件都接收群聊编号、发言身份、实际调用地址、正文、提及列表、全体提及标志和引用。发言后插件还接收消息编号、区块和时间。`GroupChat` 的写入口禁止重入。完整写入流程见[群聊核心](01-group-chat.md)。
 
@@ -44,14 +44,11 @@ sequenceDiagram
 | `GroupJoinScopeSource` | 先查人工成员名单。未在名单中时，固定链群行动执行器的 `isGroupMember(groupId, senderId)` 返回真也通过资格检查 |
 | `AdminBanSource` | 读取 `GroupChatBanList` 的人工禁言结果 |
 
-`GroupJoinScopeSource` 关注成员是否仍在**该链群**参与任一行动。只有退出该执行器下这个链群的全部行动后，成员才失去这项资格。仅有首次归属记录不足以通过检查。行动主群的 Manager 则用 `isJoined` 判断成员是否正在参与**指定行动**。
+`isGroupMember` 判断成员是否正在**该链群**参与任一行动，仅有首次归属记录不够。行动主群用 `isJoined` 判断成员是否正在参与**指定行动**。
 
 ## 自治群聊的接口分工
 
-四类[自治群聊管理合约](04-autonomous-chat-managers.md)都实现 [`IManagerBase`](../../src/interfaces/managers/IManagerBase.sol)，同一合约接受两种查询。
-
-- `GroupChat` 通过 `IPostScopeSource` 向 Manager 查询发言资格。
-- 配置[治理禁言](05-gov-voted-ban-source.md)时，`GovVotedBanSource` 实现 `IPostBanSource`，向 `GroupChat` 提供禁言结果。处理投票、撤票或刷新时，它通过 [`IBanVoteWeightSource`](../../src/interfaces/sources/ban/IBanVoteWeightSource.sol) 向持有群聊 NFT 的 Manager 查询权重。
+四类[自治群聊管理合约](04-autonomous-chat-managers.md)都实现 [`IManagerBase`](../../src/interfaces/managers/IManagerBase.sol)。`GroupChat` 通过 `IPostScopeSource` 向 Manager 查询发言资格，[治理禁言合约](05-gov-voted-ban-source.md)通过 [`IBanVoteWeightSource`](../../src/interfaces/sources/ban/IBanVoteWeightSource.sol) 向它查询投票权重。
 
 ## 来源状态的保留
 

@@ -20,9 +20,9 @@ Group Chat 提供基于成员身份的公开链上群聊，支持所有者管理
 | `lib/action` | Action 层接口的来源；Core 依赖、`libs` 与 OpenZeppelin 从该子模块的嵌套依赖解析 |
 | `lib/forge-std` | 测试与脚本 |
 
-自有函数、事件和错误的 ABI 以本仓 `src/interfaces/` 为唯一来源。Action 的接口不走暂存副本，通过 `@action/` 别名（指向 `lib/action/src/`）导入，例如 `@action/interfaces/...`；Core 通过 `@core/` 别名（指向 `lib/action/lib/core/src/`）导入，`libs` 经 `@libs/`（指向 `lib/action/lib/core/lib/libs/src/`）解析，路径见 `remappings.txt`。四类自治群聊 Manager 都公开 `VOTE_ADDRESS`，并在构造时经 MemberNFT 根代币、根代币 `MINTER()` 与 `Mint.VOTE_ADDRESS()` 派生 Vote，再从 Vote 派生 `Stake`、`Launch` 与 `Phase`。`TokenMainManager`（`tm`）与 `TokenGovManager`（`tg`）按代币配置发言资格；`GroupActionMainManager`（`am`）与 `GroupActionGovManager`（`ag`）在激活 action 时经 `Submit.proposalExecutor(tokenAddress, actionId)` 解析并记录该 action 的 executor（`executorByGroupId`），主群用其 `isJoined` 判断当前参与，治理群只检查最近治理轮投票。两个链群行动 Manager 都公开 `SUBMIT_ADDRESS` 与 `RECENT_ROUNDS`。`lib/action` 须与 `action` 的 `main` 同步；升级时必须同步其嵌套子模块与 `action` 的 `foundry.lock`，并重跑本仓完整构建与测试。
+通过 `@action/`、`@core/` 和 `@libs/` 直接导入依赖，路径见 [remappings.txt](remappings.txt)。Manager 的合约依赖和发言资格见[自治群聊管理](docs/specs/04-autonomous-chat-managers.md)。
 
-依赖版本由子模块 gitlink 与 `foundry.lock` 在同一提交固定（lock 仅记录直接子模块；`core`/`libs`/OpenZeppelin 由 `lib/action` 的 commit 固定）。`.gitmodules` 只声明子模块路径与 URL，不承担版本固定；跨仓解析路径固定在 `remappings.txt`。规则见 [合约开发规范](https://github.com/LOVE20BSC/matt-gov/blob/main/docs/dev-standards.md) §3.2。
+直接依赖由子模块 gitlink 和 `foundry.lock` 在同一提交固定，嵌套依赖由 `lib/action` 的提交固定。`lib/action` 须与 `action` 的 `main` 同步。升级时须同步其嵌套子模块与 `action` 的 `foundry.lock`，并重跑本仓完整构建与测试。详见[合约开发规范](https://github.com/LOVE20BSC/matt-gov/blob/main/docs/dev-standards.md) §3.2。
 
 ## 当前状态
 
