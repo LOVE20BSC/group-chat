@@ -44,7 +44,7 @@ sequenceDiagram
 | `GroupJoinScopeSource` | 先查人工成员名单。未在名单中时，固定链群行动执行器的 `isGroupMember(groupId, senderId)` 返回真也通过资格检查 |
 | `AdminBanSource` | 读取 `GroupChatBanList` 的人工禁言结果 |
 
-`isGroupMember` 判断成员是否正在**该链群**参与任一行动，仅有首次归属记录不够。行动主群用 `isJoined` 判断成员是否正在参与**指定行动**。
+`isGroupMember` 判断成员是否正在**该链群**参与任一行动，仅有链群成员关系记录不够。行动主群用 `isJoined` 判断成员是否正在参与**指定行动**。
 
 ## 自治群聊的接口分工
 

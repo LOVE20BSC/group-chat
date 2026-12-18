@@ -24,4 +24,4 @@
 | `ManagerBase`、`TokenManagerBase`、`TokenScopeManagerBase`、`GroupActionChatManagerBase` | [04 自治群聊管理](04-autonomous-chat-managers.md) |
 | `GovVotedBanSource` | [05 治理禁言](05-gov-voted-ban-source.md) |
 
-函数、数据结构、事件和错误的精确声明见[合约接口](../../src/interfaces/README.md)。具体场景见[测试用例](../../test/)，部署前后的检查见[部署说明](../../script/deploy/README.md)。
+函数、数据结构、事件和错误的精确声明见[合约接口](../../src/interfaces/)。具体场景见[测试用例](../../test/)，部署前后的检查见[部署说明](../../script/deploy/README.md)。
