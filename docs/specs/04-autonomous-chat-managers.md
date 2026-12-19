@@ -19,7 +19,7 @@
 
 两类行动群聊都从当前治理轮 `Vote.currentRound()` 起向前查，含当轮最多查 `RECENT_ROUNDS` 轮，最早到第 1 轮。该身份在任一轮投给该行动的票数大于零，即具备发言资格。
 
-没有近期投票时，只有行动主群会调用该提案[执行器](https://github.com/LOVE20BSC/action/blob/main/docs/specs/05-group-action-executor.md)的 `isJoined(tokenAddress, actionId, memberId)`。返回真即具备发言资格。
+没有近期投票时，只有行动主群会调用该提案[执行器](https://love20bsc.github.io/action/specs/05-group-action-executor.html)的 `isJoined(tokenAddress, actionId, memberId)`。返回真即具备发言资格。
 
 ## 创建与固定配置
 

@@ -6,13 +6,13 @@ Group Chat 使用 Core 的成员身份 NFT 标识群聊和发言者。自管群�
 
 | 目标 | 阅读入口 |
 | --- | --- |
-| 参与或管理群聊 | [链上群聊参与规则](https://github.com/LOVE20BSC/docs/blob/main/extensions/group-chat/index.md) · [术语表](https://github.com/LOVE20BSC/docs/blob/main/GLOSSARY.md) |
-| 了解合约如何协作 | [群聊模型与合约关系图](docs/specs/00-chat-model.md) · [开发规格索引](docs/specs/README.md) |
-| 配置自管群聊 | [群聊核心](docs/specs/01-group-chat.md) · [权限与名单](docs/specs/02-group-permissions.md) |
-| 扩展发言规则 | [发言来源与插件](docs/specs/03-post-sources-and-plugins.md) · [发言资格与禁言来源接口](src/interfaces/sources/) · [发言前后插件接口](src/interfaces/plugins/) |
-| 核对自治群聊的发言资格和禁言投票 | [自治群聊管理](docs/specs/04-autonomous-chat-managers.md) · [治理禁言](docs/specs/05-gov-voted-ban-source.md) |
+| 参与或管理群聊 | [链上群聊参与规则](https://love20bsc.github.io/docs/extensions/group-chat/) · [术语表](https://love20bsc.github.io/docs/GLOSSARY.html) |
+| 了解合约如何协作 | [群聊模型与合约关系图](https://love20bsc.github.io/group-chat/specs/00-chat-model.html) · [开发规格索引](docs/specs/README.md) |
+| 配置自管群聊 | [群聊核心](https://love20bsc.github.io/group-chat/specs/01-group-chat.html) · [权限与名单](https://love20bsc.github.io/group-chat/specs/02-group-permissions.html) |
+| 扩展发言规则 | [发言来源与插件](https://love20bsc.github.io/group-chat/specs/03-post-sources-and-plugins.html) · [发言资格与禁言来源接口](src/interfaces/sources/) · [发言前后插件接口](src/interfaces/plugins/) |
+| 核对自治群聊的发言资格和禁言投票 | [自治群聊管理](https://love20bsc.github.io/group-chat/specs/04-autonomous-chat-managers.html) · [治理禁言](https://love20bsc.github.io/group-chat/specs/05-gov-voted-ban-source.html) |
 | 核对合约实现 | [源码](src/) · [接口](src/interfaces/) · [测试](test/) |
-| 部署和核对合约 | [部署手册](script/deploy/README.md) · [网络配置](script/network/) |
+| 部署和核对合约 | [部署手册](https://love20bsc.github.io/group-chat/deploy/) · [网络配置](script/network/) |
 
 ## 本地构建与测试
 

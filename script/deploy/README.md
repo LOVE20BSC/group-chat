@@ -1,6 +1,6 @@
-# group-chat 部署脚本
+# Group Chat 合约部署指南
 
-统一结构见根目录 `LOVE20BSC/matt-gov/docs/dev-standards.md` 第六节；本文只记录本库特有部分。
+从 `script/deploy/one_click_deploy.sh` 入口依次部署合约、校验参数和验证源码，也可以分步执行。
 
 ```
 script/
@@ -117,4 +117,4 @@ Manager schema，校验输出 schema、Main/Gov 地址互异、可重现输出�
 再执行 `--check`，最后审查三文件 diff。生成器通过临时文件加 rename 保证每个文件单独原子替换，
 但三文件不是同一事务；中途失败时可能只有部分文件已更新，必须按 diff 重跑并在三份输出一致后提交。
 
-公开参数和地址会随仓库发布到 GitHub Pages。`network.params` 的 `RPC_URL` 只填公开节点；验证 API Key、密码和带凭据的私有 RPC 统一写入已忽略的 `.account`，其中 `RPC_URL` 可覆盖公开节点。部署步骤必需 `.account`；只读校验在它存在时读取；验证步骤仅在实际提交验证时要求其中的 `ETHERSCAN_API_KEY`，不接受环境变量补位。
+[网络参数和合约地址](../network/)按仓库原路径发布到 GitHub Pages。`network.params` 的 `RPC_URL` 只填公开节点；验证 API Key、密码和带凭据的私有 RPC 统一写入已忽略的 `.account`，其中 `RPC_URL` 可覆盖公开节点。部署步骤必需 `.account`；只读校验在它存在时读取；验证步骤仅在实际提交验证时要求其中的 `ETHERSCAN_API_KEY`，不接受环境变量补位。

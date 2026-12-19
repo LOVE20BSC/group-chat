@@ -1,6 +1,6 @@
 # Group Chat 开发规格
 
-本目录规定群聊身份、管理权限、消息、发言规则和去中心化自治群聊的外部行为。社区成员可从[公开群聊说明](https://github.com/LOVE20BSC/docs/blob/main/extensions/group-chat/index.md)开始阅读。构建、测试和部署入口见[仓库首页](../../README.md)。
+本目录规定群聊身份、管理权限、消息、发言规则和去中心化自治群聊的外部行为。社区成员可从[公开群聊说明](https://love20bsc.github.io/docs/extensions/group-chat/)开始阅读。构建、测试和部署入口见[仓库首页](../../README.md)。
 
 ## 阅读顺序
 

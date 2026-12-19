@@ -69,6 +69,6 @@
 - `limit = 0` 或 `offset` 超出集合时返回空页，仍返回真实总数。
 - 请求数量超过剩余数量时，仅返回剩余项。分页查询只读，协议不设统一分页数量上限，gas 由调用方承担。
 
-`messages*` 分页返回的 `Message` 含 `string content` 与 `uint256[] mentionedSenderIds`，是本模块对分页只回定长数据的明确例外；新增查询仍需遵循 [合约开发规范](https://github.com/LOVE20BSC/matt-gov/blob/main/docs/dev-standards.md#43-集合读取函数) 的定长分页要求。
+`messages*` 分页返回的 `Message` 含 `string content` 与 `uint256[] mentionedSenderIds`，是分页只返回定长数据的例外。新增分页查询仍应返回定长数据。
 
 只追加的消息和发现索引保持插入顺序。成员、管理员、禁言和投票集合删除元素后可改变顺序，分页读取不保证跨调用的快照一致性。管理员名单受人数上限约束，使用全量查询。
