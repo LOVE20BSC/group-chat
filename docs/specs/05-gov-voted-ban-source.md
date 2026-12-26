@@ -6,7 +6,7 @@
 
 每次投票、撤票或刷新时，合约以群聊 NFT 的当前持有合约作为权重来源，通过 `IBanVoteWeightSource` 查询。群聊 NFT 不存在、持有人没有合约代码或无法提供权重时，操作失败。
 
-自治群聊的权重由对应 Manager 提供，见[自治群聊管理](04-autonomous-chat-managers.md)。禁言目标编号须非零，目标 NFT 可以尚未存在。
+共治群聊的权重由对应 Manager 提供，见[共治群聊管理](04-autonomous-chat-managers.md)。禁言目标编号须非零，目标 NFT 可以尚未存在。
 
 ## 投票、撤票与刷新
 

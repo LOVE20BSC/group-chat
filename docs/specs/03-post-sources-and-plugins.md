@@ -1,6 +1,6 @@
 # 发言来源与插件
 
-发言资格来源、禁言来源、发言前插件和发言后插件可独立配置。自管群聊的所有者可在激活后更换配置，自治群聊使用 Manager 的固定配置。
+发言资格来源、禁言来源、发言前插件和发言后插件可独立配置。自管群聊的所有者可在激活后更换配置，共治群聊使用 Manager 的固定配置。
 
 ## 一次发言会调用哪些接口
 
@@ -41,14 +41,14 @@ sequenceDiagram
 | 合约 | 查询依据 |
 | --- | --- |
 | `GroupMemberScopeSource` | 身份在 `GroupMember` 的人工成员名单中即通过资格检查 |
-| `GroupJoinScopeSource` | 先查人工成员名单。未在名单中时，固定链群行动执行器的 `isGroupMember(groupId, senderId)` 返回真也通过资格检查 |
+| `GroupJoinScopeSource` | 人工名单内直接通过，否则查绑定执行器的 `isGroupMember(groupId, senderId)` |
 | `AdminBanSource` | 读取 `GroupChatBanList` 的人工禁言结果 |
 
-`isGroupMember` 判断成员是否正在**该链群**参与任一行动，仅有链群成员关系记录不够。行动主群用 `isJoined` 判断成员是否正在参与**指定行动**。
+绑定的 `GroupActionExecutor` 将 `isGroupMember` 查询交给部署时指定的 [GroupJoin](https://github.com/LOVE20BSC/action/blob/main/docs/specs/07-group-join.md#参与名单查询)。只要成员当前通过该链群参加至少一项行动，即使该行动属于另一个社区或由共享同一 `GroupJoin` 的另一执行器管理，也能通过资格检查。仅有永久上游关系不算参与。[行动主群](04-autonomous-chat-managers.md)用 `isJoined` 查**指定行动**的当前参与。
 
-## 自治群聊的接口分工
+## 共治群聊的接口分工
 
-四类[自治群聊管理合约](04-autonomous-chat-managers.md)都实现 [`IManagerBase`](../../src/interfaces/managers/IManagerBase.sol)。`GroupChat` 通过 `IPostScopeSource` 向 Manager 查询发言资格，[治理禁言合约](05-gov-voted-ban-source.md)通过 [`IBanVoteWeightSource`](../../src/interfaces/sources/ban/IBanVoteWeightSource.sol) 向它查询投票权重。
+四类[共治群聊管理合约](04-autonomous-chat-managers.md)都实现 [`IManagerBase`](../../src/interfaces/managers/IManagerBase.sol)。`GroupChat` 通过 `IPostScopeSource` 向 Manager 查询发言资格，[治理禁言合约](05-gov-voted-ban-source.md)通过 [`IBanVoteWeightSource`](../../src/interfaces/sources/ban/IBanVoteWeightSource.sol) 向它查询投票权重。
 
 ## 来源状态的保留
 

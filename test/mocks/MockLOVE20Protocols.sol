@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 pragma solidity =0.8.37;
 
-import {JoinInfo} from "@action/interfaces/IGroupActionJoin.sol";
 import {ExecutorMode, ISubmitErrors} from "@core/interfaces/ISubmit.sol";
 
 contract MockLOVE20Protocols {
@@ -27,7 +26,6 @@ contract MockLOVE20Protocols {
     mapping(address => mapping(uint256 => address)) internal _proposalExecutors;
     mapping(address => mapping(uint256 => ExecutorMode)) internal _proposalExecutorModes;
     mapping(address => mapping(uint256 => address)) internal _joinTokenAddresses;
-    mapping(address => mapping(uint256 => mapping(uint256 => mapping(uint256 => uint256)))) internal _joinGroupIds;
     mapping(address => mapping(uint256 => mapping(uint256 => mapping(uint256 => uint256)))) internal _ownAmounts;
     mapping(address => mapping(uint256 => mapping(uint256 => mapping(uint256 => uint256)))) internal _providerAmounts;
 
@@ -125,11 +123,9 @@ contract MockLOVE20Protocols {
         uint256 round,
         uint256 actionId,
         uint256 memberId,
-        uint256 groupId,
         uint256 ownAmount,
         uint256 providerAmount
     ) external {
-        _joinGroupIds[token][actionId][round][memberId] = groupId;
         _ownAmounts[token][actionId][round][memberId] = ownAmount;
         _providerAmounts[token][actionId][round][memberId] = providerAmount;
     }
@@ -140,7 +136,6 @@ contract MockLOVE20Protocols {
         uint256 actionId,
         uint256 memberId
     ) external {
-        delete _joinGroupIds[token][actionId][round][memberId];
         delete _ownAmounts[token][actionId][round][memberId];
         delete _providerAmounts[token][actionId][round][memberId];
     }
@@ -280,21 +275,6 @@ contract MockLOVE20Protocols {
     function currentJoinRound() external view returns (uint256) {
         require(_currentJoinRound != 0, "JOIN_NOT_STARTED");
         return _currentJoinRound;
-    }
-
-    function joinInfo(
-        address tokenAddress,
-        uint256 round,
-        uint256 actionId,
-        uint256 memberId
-    )
-        external
-        view
-        returns (JoinInfo memory info)
-    {
-        info.groupId = _joinGroupIds[tokenAddress][actionId][round][memberId];
-        info.ownAmount = _ownAmounts[tokenAddress][actionId][round][memberId];
-        info.providerAmount = _providerAmounts[tokenAddress][actionId][round][memberId];
     }
 
     function isJoined(

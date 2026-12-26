@@ -203,22 +203,22 @@ contract TypedManagersTest is GroupChatFixture {
         _assertManagedGroupName(groupNft.groupNameOf(groupId), "am");
 
         assertTrue(!_canPostAllowed(groupId, senderId));
-        groupActionExecutor.setParticipation(token, 9, 88, senderId, groupId, 0, 10);
+        groupActionExecutor.setParticipation(token, 9, 88, senderId, 0, 10);
         assertTrue(_canPostAllowed(groupId, senderId));
         groupActionExecutor.clearParticipation(token, 9, 88, senderId);
         assertTrue(!_canPostAllowed(groupId, senderId));
 
-        groupActionExecutor.setParticipation(token, 9, 88, senderId, groupId, 7, 0);
+        groupActionExecutor.setParticipation(token, 9, 88, senderId, 7, 0);
         assertTrue(_canPostAllowed(groupId, senderId));
         groupActionExecutor.clearParticipation(token, 9, 88, senderId);
         assertTrue(!_canPostAllowed(groupId, senderId));
 
-        groupActionExecutor.setParticipation(token, 9, 88, senderId, groupId, 0, 0);
+        groupActionExecutor.setParticipation(token, 9, 88, senderId, 0, 0);
         assertTrue(!_canPostAllowed(groupId, senderId));
         groupActionExecutor.clearParticipation(token, 9, 88, senderId);
         assertTrue(!_canPostAllowed(groupId, senderId));
 
-        groupActionExecutor.setParticipation(token, 9, 87, senderId, groupId, 10, 0);
+        groupActionExecutor.setParticipation(token, 9, 87, senderId, 10, 0);
         assertTrue(!_canPostAllowed(groupId, senderId));
 
         core.setActionVotes(token, 9, senderId, 88, 3);
@@ -337,7 +337,7 @@ contract TypedManagersTest is GroupChatFixture {
         vm.roll(originBlocks + phaseBlocks);
         core.setCurrentRound(2);
         executor.setCurrentJoinRound(9);
-        executor.setParticipation(token, 9, 1, senderId, 0, 0, 7);
+        executor.setParticipation(token, 9, 1, senderId, 0, 7);
         assertTrue(_canPostAllowed(mainGroupId, senderId));
         assertTrue(!_canPostAllowed(govGroupId, senderId));
 
@@ -457,7 +457,7 @@ contract TypedManagersTest is GroupChatFixture {
         otherExecutor.setCurrentJoinRound(7);
         uint256 otherGroupId = manager.activate(token, 2);
         assertEq(manager.executorByGroupId(otherGroupId), address(otherExecutor));
-        otherExecutor.setParticipation(token, 7, 2, senderId, 0, 0, 5);
+        otherExecutor.setParticipation(token, 7, 2, senderId, 0, 5);
         assertTrue(_canPostAllowed(otherGroupId, senderId));
         otherExecutor.clearParticipation(token, 7, 2, senderId);
         assertTrue(!_canPostAllowed(otherGroupId, senderId));
@@ -492,7 +492,7 @@ contract TypedManagersTest is GroupChatFixture {
         );
         groupId = manager.activate(token, 1);
 
-        groupActionExecutor.setParticipation(token, 10, 1, senderId, 0, 0, 5);
+        groupActionExecutor.setParticipation(token, 10, 1, senderId, 0, 5);
         assertTrue(_canPostAllowed(groupId, senderId));
         groupActionExecutor.clearParticipation(token, 10, 1, senderId);
         assertTrue(!_canPostAllowed(groupId, senderId));
